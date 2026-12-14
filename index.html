@@ -1,0 +1,3884 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>الديوانية — لعبة التحدي والمعلومات</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <style>
+    :root {
+      --font-ar: 'Tajawal', 'Cairo', 'Segoe UI', Tahoma, system-ui, -apple-system, sans-serif;
+    }
+    body {
+      font-family: var(--font-ar);
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .cat-card {
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+    }
+    .cat-card:hover {
+      transform: translateY(-2px);
+    }
+    .cat-card.selected {
+      border-color: #059669;
+      background-color: #ecfdf5;
+      box-shadow: 0 6px 18px -6px rgba(5, 150, 105, 0.25);
+    }
+    .q-tile {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+    }
+    .q-tile:not(:disabled):hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px -4px rgba(15, 23, 42, 0.14);
+    }
+    .q-tile:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+      transform: none;
+      box-shadow: none;
+    }
+    .timer-bar-fill {
+      transition: width 0.35s linear, background-color 0.25s ease;
+    }
+    @keyframes pulseUrgent {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    .urgent-pulse {
+      animation: pulseUrgent 0.8s ease-in-out infinite;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.22s ease-out forwards;
+    }
+    @keyframes mapTargetPulse {
+      0%, 100% { fill: #e11d48; }
+      50% { fill: #fb7185; }
+    }
+    .map-target-country {
+      animation: mapTargetPulse 1.6s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-emerald-100 selection:text-emerald-900">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-[92%] max-w-md"></div>
+
+  <!-- ===================== SCREEN 1: SETUP ===================== -->
+  <div id="setup-screen" class="flex-1 w-full max-w-6xl mx-auto px-4 py-6 sm:py-8">
+    <!-- Top Header -->
+    <header class="flex items-center justify-between gap-3 mb-6">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-extrabold text-2xl shadow-sm">
+          ☕
+        </div>
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 leading-tight">الديوانية</h1>
+          <p class="text-sm text-slate-500">اختر 6 فئات، حدّد 3 مساعدات لكل فريق، وابدأ التحدي</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="setup-rules-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-semibold shadow-sm transition">
+          <i data-lucide="help-circle" class="w-4 h-4 text-emerald-600"></i>
+          <span class="hidden sm:inline">شرح المساعدات</span>
+        </button>
+        <button id="setup-sound-btn" type="button" aria-label="تبديل الصوت" class="p-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-sm transition">
+          <i data-lucide="volume-2" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Category Selection Header Bar -->
+    <section class="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-4 sm:p-6 mb-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div class="flex items-center gap-3">
+          <h2 class="text-lg sm:text-xl font-bold text-slate-900">اختر 6 فئات للعب</h2>
+          <span id="selected-counter" class="inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-slate-100 text-slate-700 transition">
+            0 / 6
+          </span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="random-pick-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs sm:text-sm font-bold transition">
+            <i data-lucide="shuffle" class="w-4 h-4"></i>
+            <span>اختيار عشوائي</span>
+          </button>
+          <button id="clear-pick-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 text-xs sm:text-sm font-bold transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>مسح</span>
+          </button>
+          <button id="reset-history-btn" type="button" title="إعادة تعيين الأسئلة المُلعوبة سابقاً" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs font-bold transition">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span id="reset-history-label">تصفير السجل</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 20 Categories Grid -->
+      <div id="categories-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"></div>
+    </section>
+
+    <!-- Teams & Lifelines Section (Bottom of Setup Page) -->
+    <section class="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-4 sm:p-6 mb-6">
+      <div class="flex items-center justify-between flex-wrap gap-2 mb-4">
+        <h2 class="text-lg sm:text-xl font-bold text-slate-900">أسماء الفريقين والمساعدات</h2>
+        <span class="text-xs sm:text-sm text-slate-500">اختر 3 وسائل مساعدة من أصل 4 لكل فريق</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Team 1 -->
+        <div class="rounded-2xl border-2 border-emerald-100 bg-emerald-50/40 p-4">
+          <label for="team1-input" class="flex items-center gap-2 text-sm font-bold text-emerald-800 mb-2">
+            <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+            الفريق الأول
+          </label>
+          <input
+            id="team1-input"
+            type="text"
+            maxlength="24"
+            placeholder="اكتب اسم الفريق الأول (مثلاً: الصقور)"
+            class="w-full px-4 py-3 rounded-xl bg-white border border-emerald-200 text-slate-900 placeholder:text-slate-400 font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+          />
+          <div class="mt-3">
+            <div class="flex items-center justify-between mb-2">
+              <p class="text-xs font-semibold text-emerald-800">اختر 3 مساعدات للفريق الأول (من 4):</p>
+              <span id="team1-ll-count" class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">3 / 3</span>
+            </div>
+            <div class="flex flex-wrap gap-2" id="team1-setup-lifelines"></div>
+          </div>
+        </div>
+
+        <!-- Team 2 -->
+        <div class="rounded-2xl border-2 border-indigo-100 bg-indigo-50/40 p-4">
+          <label for="team2-input" class="flex items-center gap-2 text-sm font-bold text-indigo-800 mb-2">
+            <span class="w-3 h-3 rounded-full bg-indigo-500"></span>
+            الفريق الثاني
+          </label>
+          <input
+            id="team2-input"
+            type="text"
+            maxlength="24"
+            placeholder="اكتب اسم الفريق الثاني (مثلاً: النمور)"
+            class="w-full px-4 py-3 rounded-xl bg-white border border-indigo-200 text-slate-900 placeholder:text-slate-400 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
+          />
+          <div class="mt-3">
+            <div class="flex items-center justify-between mb-2">
+              <p class="text-xs font-semibold text-indigo-800">اختر 3 مساعدات للفريق الثاني (من 4):</p>
+              <span id="team2-ll-count" class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">3 / 3</span>
+            </div>
+            <div class="flex flex-wrap gap-2" id="team2-setup-lifelines"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Start Game Button -->
+      <div class="mt-6">
+        <button
+          id="start-game-btn"
+          type="button"
+          class="w-full py-4 px-6 rounded-2xl font-extrabold text-lg flex items-center justify-center gap-2 shadow-sm transition bg-slate-200 text-slate-500 hover:bg-slate-300"
+        >
+          <span>ابدأ اللعب</span>
+          <span id="start-btn-hint" class="text-sm font-semibold opacity-90">(اختر 6 فئات أولاً)</span>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===================== SCREEN 2: GAME BOARD ===================== -->
+  <div id="game-screen" class="hidden flex-1 w-full max-w-7xl mx-auto px-3 sm:px-5 py-4 sm:py-6">
+    <!-- Top Header & Turn Indicator -->
+    <header class="bg-white rounded-3xl border border-slate-200 shadow-sm p-3.5 sm:p-4 mb-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
+        <!-- Brand + Progress -->
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-extrabold text-lg">☕</div>
+          <div>
+            <div class="font-extrabold text-slate-900 leading-tight text-base">الديوانية</div>
+            <div id="board-progress-text" class="text-xs text-slate-500 font-medium">المتبقي: 36 سؤال</div>
+          </div>
+        </div>
+
+        <!-- Prominent Turn Banner -->
+        <div id="turn-banner" class="order-3 sm:order-2 w-full sm:w-auto flex items-center justify-center gap-2.5 px-4 py-2 rounded-2xl border-2 font-extrabold text-sm sm:text-base transition">
+          <span id="turn-dot" class="w-3 h-3 rounded-full animate-pulse"></span>
+          <span>دور الاختيار:</span>
+          <span id="turn-team-name">الفريق الأول</span>
+          <button id="switch-turn-btn" type="button" title="تبديل الدور يدوياً" class="mr-1 p-1 rounded-lg hover:bg-black/5 transition" aria-label="تبديل الدور">
+            <i data-lucide="arrow-left-right" class="w-4 h-4 opacity-70"></i>
+          </button>
+        </div>
+
+        <!-- Action Controls -->
+        <div class="order-2 sm:order-3 flex items-center gap-1.5">
+          <button id="game-rules-btn" type="button" title="شرح المساعدات" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            <i data-lucide="help-circle" class="w-4 h-4"></i>
+          </button>
+          <button id="game-sound-btn" type="button" title="تبديل الصوت" aria-label="تبديل الصوت" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            <i data-lucide="volume-2" class="w-4 h-4"></i>
+          </button>
+          <button id="end-game-early-btn" type="button" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold transition">
+            إنهاء اللعبة
+          </button>
+        </div>
+      </div>
+
+      <!-- Scoreboard & Lifelines Row -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-3.5">
+        <!-- Team 1 Score Card -->
+        <div id="team1-score-card" class="rounded-2xl border-2 p-3 transition">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-3 h-3 rounded-full bg-emerald-500 shrink-0"></span>
+              <span id="team1-board-name" class="font-extrabold text-slate-900 truncate text-base">الفريق الأول</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-score-adj="0,-100" title="خصم 100" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-500 hover:bg-rose-50 hover:text-rose-600 font-bold text-sm flex items-center justify-center transition">-</button>
+              <span id="team1-score" class="min-w-[3.5rem] text-center font-black text-xl sm:text-2xl text-emerald-700 tabular-nums">0</span>
+              <button type="button" data-score-adj="0,100" title="إضافة 100" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-500 hover:bg-emerald-50 hover:text-emerald-600 font-bold text-sm flex items-center justify-center transition">+</button>
+            </div>
+          </div>
+          <div id="team1-board-lifelines" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Team 2 Score Card -->
+        <div id="team2-score-card" class="rounded-2xl border-2 p-3 transition">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-3 h-3 rounded-full bg-indigo-500 shrink-0"></span>
+              <span id="team2-board-name" class="font-extrabold text-slate-900 truncate text-base">الفريق الثاني</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-score-adj="1,-100" title="خصم 100" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-500 hover:bg-rose-50 hover:text-rose-600 font-bold text-sm flex items-center justify-center transition">-</button>
+              <span id="team2-score" class="min-w-[3.5rem] text-center font-black text-xl sm:text-2xl text-indigo-700 tabular-nums">0</span>
+              <button type="button" data-score-adj="1,100" title="إضافة 100" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 font-bold text-sm flex items-center justify-center transition">+</button>
+            </div>
+          </div>
+          <div id="team2-board-lifelines" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 6 Selected Categories Board -->
+    <main id="board-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></main>
+  </div>
+
+  <!-- ===================== SCREEN 3: QUESTION MODAL ===================== -->
+  <div id="question-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-white w-full max-w-3xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-auto animate-fade-up">
+      <!-- Question Header -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-4 bg-slate-50 border-b border-slate-200">
+        <div class="flex items-center gap-2.5">
+          <span id="q-modal-icon" class="text-2xl">⚽</span>
+          <div>
+            <div id="q-modal-category" class="font-extrabold text-slate-900 text-base sm:text-lg leading-tight">كرة القدم</div>
+            <div id="q-modal-picker" class="text-xs font-semibold text-slate-500">اختيار: الفريق الأول</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="q-modal-points" class="px-3.5 py-1.5 rounded-full font-black text-sm sm:text-base bg-amber-100 text-amber-800">300 نقطة</span>
+          <button id="q-close-cancel-btn" type="button" title="إغلاق والعودة للوحة" class="p-2 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Body -->
+      <div class="p-5 sm:p-6">
+        <!-- Timer & Phase Banner -->
+        <div id="q-timer-section" class="mb-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div id="q-phase-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-emerald-100 text-emerald-800">
+              <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+              <span id="q-phase-text">وقت الفريق الأول — دقيقة واحدة</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="timer-toggle-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                <i data-lucide="pause" class="w-3.5 h-3.5"></i>
+                <span>إيقاف مؤقت</span>
+              </button>
+              <div id="q-timer-display" class="font-black text-2xl sm:text-3xl tabular-nums text-slate-900 min-w-[4.5rem] text-left">
+                01:00
+              </div>
+            </div>
+          </div>
+          <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+            <div id="q-timer-bar" class="timer-bar-fill h-full rounded-full bg-emerald-500" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <!-- Active Lifelines Notification Banner -->
+        <div id="q-active-effects" class="hidden flex flex-wrap gap-2 mb-4"></div>
+
+        <!-- Question Text & Visual Media Box -->
+        <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 sm:p-6 text-center mb-5">
+          <div id="q-visual-container" class="hidden mb-4 flex flex-col items-center justify-center"></div>
+          <p id="q-modal-text" class="text-xl sm:text-2xl font-extrabold text-slate-900 leading-relaxed"></p>
+        </div>
+
+        <!-- Lifelines Controls (Visible before reveal) -->
+        <div id="q-lifelines-panel" class="mb-5 rounded-2xl border border-slate-200 p-3.5 bg-white">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-bold text-slate-500">وسائل المساعدة المتاحة لهذا السؤال</span>
+            <span class="text-[11px] text-slate-400">اضغط لتفعيل المساعدة قبل إظهار الإجابة</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <div id="q-ll-team1-label" class="text-xs font-bold text-emerald-700 mb-1.5">مساعدات الفريق الأول</div>
+              <div id="q-ll-team1-btns" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div>
+              <div id="q-ll-team2-label" class="text-xs font-bold text-indigo-700 mb-1.5">مساعدات الفريق الثاني</div>
+              <div id="q-ll-team2-btns" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Phase Action Buttons (Pre-Reveal) -->
+        <div id="q-pre-reveal-actions" class="flex flex-col sm:flex-row gap-2.5">
+          <button id="pass-to-steal-btn" type="button" class="flex-1 py-3.5 px-4 rounded-2xl font-bold text-sm sm:text-base bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition flex items-center justify-center gap-2">
+            <i data-lucide="timer" class="w-5 h-5"></i>
+            <span id="pass-to-steal-label">ما قدرنا نجاوب — فرصة الفريق الثاني (30 ث)</span>
+          </button>
+          <button id="reveal-answer-btn" type="button" class="flex-1 py-3.5 px-5 rounded-2xl font-extrabold text-base bg-slate-900 text-white hover:bg-slate-800 shadow-sm transition flex items-center justify-center gap-2">
+            <i data-lucide="eye" class="w-5 h-5"></i>
+            <span>إظهار الإجابة</span>
+          </button>
+        </div>
+
+        <!-- Revealed Answer & Award Points Panel -->
+        <div id="q-answer-section" class="hidden animate-fade-up">
+          <div class="rounded-2xl bg-emerald-50 border-2 border-emerald-200 p-4 sm:p-5 text-center mb-4">
+            <div class="text-xs font-bold text-emerald-700 mb-1">الإجابة الصحيحة</div>
+            <div id="q-modal-answer" class="text-xl sm:text-2xl font-black text-emerald-950"></div>
+          </div>
+
+          <div class="text-center text-sm font-bold text-slate-600 mb-3">من جاوب الإجابة الصحيحة؟</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button id="award-team1-btn" type="button" class="py-3.5 px-4 rounded-2xl font-extrabold text-sm sm:text-base bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition flex flex-col items-center justify-center gap-0.5">
+              <span id="award-team1-name">الفريق الأول</span>
+              <span id="award-team1-delta" class="text-xs font-semibold opacity-90">+100 نقطة</span>
+            </button>
+            <button id="award-team2-btn" type="button" class="py-3.5 px-4 rounded-2xl font-extrabold text-sm sm:text-base bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition flex flex-col items-center justify-center gap-0.5">
+              <span id="award-team2-name">الفريق الثاني</span>
+              <span id="award-team2-delta" class="text-xs font-semibold opacity-90">+100 نقطة</span>
+            </button>
+            <button id="award-none-btn" type="button" class="py-3.5 px-4 rounded-2xl font-bold text-sm sm:text-base bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex flex-col items-center justify-center gap-0.5">
+              <span>لا أحد أجاب</span>
+              <span id="award-none-delta" class="text-xs font-semibold text-slate-500">0 نقطة</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== SCREEN 4: WINNER SCREEN ===================== -->
+  <div id="winner-screen" class="hidden flex-1 w-full max-w-2xl mx-auto px-4 py-10 flex items-center justify-center">
+    <div class="w-full bg-white rounded-3xl border border-slate-200 shadow-lg p-6 sm:p-8 text-center animate-fade-up">
+      <div class="w-20 h-20 mx-auto mb-4 rounded-3xl bg-amber-100 text-amber-600 flex items-center justify-center text-4xl shadow-inner">
+        🏆
+      </div>
+      <div id="winner-subtitle" class="text-sm font-bold text-emerald-600 mb-1">انتهت اللعبة!</div>
+      <h2 id="winner-title" class="text-3xl sm:text-4xl font-black text-slate-900 mb-6">مبروك للفائز!</h2>
+
+      <div class="grid grid-cols-2 gap-3 mb-6">
+        <div id="final-t1-box" class="rounded-2xl border-2 border-emerald-200 bg-emerald-50/50 p-4">
+          <div id="final-t1-name" class="font-bold text-emerald-900 truncate mb-1">الفريق الأول</div>
+          <div id="final-t1-score" class="text-3xl sm:text-4xl font-black text-emerald-700 tabular-nums">0</div>
+          <div class="text-xs text-emerald-600/80 font-semibold mt-1">نقطة</div>
+        </div>
+        <div id="final-t2-box" class="rounded-2xl border-2 border-indigo-200 bg-indigo-50/50 p-4">
+          <div id="final-t2-name" class="font-bold text-indigo-900 truncate mb-1">الفريق الثاني</div>
+          <div id="final-t2-score" class="text-3xl sm:text-4xl font-black text-indigo-700 tabular-nums">0</div>
+          <div class="text-xs text-indigo-600/80 font-semibold mt-1">نقطة</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3">
+        <button id="play-again-setup-btn" type="button" class="flex-1 py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-base shadow-sm transition">
+          لعبة جديدة (اختيار فئات)
+        </button>
+        <button id="replay-same-btn" type="button" class="flex-1 py-3.5 px-5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-base transition">
+          إعادة نفس الفئات
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== RULES & LIFELINES MODAL ===================== -->
+  <div id="rules-modal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200 p-5 sm:p-6 animate-fade-up">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-extrabold text-slate-900">شرح وسائل المساعدة والقوانين</h3>
+        <button id="close-rules-btn" type="button" class="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-sm text-slate-700 mb-5">
+        <div class="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100">
+          <span class="text-xl shrink-0">✌️</span>
+          <div>
+            <div class="font-extrabold text-slate-900">جوابين</div>
+            <p class="text-slate-600 text-xs sm:text-sm mt-0.5">يُفعّلها الفريق المختار للسؤال للحصول على محاولتين للإجابة قبل الكشف عن الحل.</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100">
+          <span class="text-xl shrink-0">✋</span>
+          <div>
+            <div class="font-extrabold text-slate-900">استريح</div>
+            <p class="text-slate-600 text-xs sm:text-sm mt-0.5">إذا فعّلها الفريق المختار: تمنع الفريق المنافس من فرصة الـ30 ثانية للسرقة. وإذا فعّلها المنافس: تمنع لاعباً من الفريق المختار من المشاركة في السؤال.</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100">
+          <span class="text-xl shrink-0">🕳️</span>
+          <div>
+            <div class="font-extrabold text-slate-900">الحفرة</div>
+            <p class="text-slate-600 text-xs sm:text-sm mt-0.5">يُفعّلها الفريق المختار قبل إظهار الإجابة؛ إذا أجاب صح يكسب نقاط السؤال وتُخصم نفس النقاط من الفريق المنافس!</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100">
+          <span class="text-xl shrink-0">💣</span>
+          <div>
+            <div class="font-extrabold text-slate-900">الفخ</div>
+            <p class="text-slate-600 text-xs sm:text-sm mt-0.5">يُفعّلها الفريق المنافس في دور خصمه قبل إظهار الإجابة؛ إذا لم يجب الفريق المختار بشكل صحيح، تُخصم منه نقاط السؤال!</p>
+          </div>
+        </div>
+      </div>
+      <div class="p-3 rounded-2xl bg-emerald-50 text-emerald-900 text-xs font-semibold mb-4 space-y-1">
+        <div>🎯 يختار كل فريق 3 مساعدات فقط من أصل 4 قبل بدء الجولة، وتُستخدم كل مساعدة مرة واحدة.</div>
+        <div>⏱️ نظام الوقت: لديك دقيقة كاملة (60 ثانية) للإجابة على سؤالك، وإذا لم تتمكن من الإجابة ينتقل السؤال للفريق الثاني لمدة 30 ثانية، ثم يظهر خيار إظهار الإجابة.</div>
+      </div>
+      <button id="close-rules-ok-btn" type="button" class="w-full py-3 rounded-2xl bg-slate-900 text-white font-bold hover:bg-slate-800 transition">فهمت، تمام!</button>
+    </div>
+  </div>
+
+  <!-- ===================== CONFIRM END MODAL ===================== -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl border border-slate-200 p-6 text-center animate-fade-up">
+      <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center">
+        <i data-lucide="flag" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-lg font-extrabold text-slate-900 mb-1.5">إنهاء الجولة الحالية؟</h3>
+      <p class="text-sm text-slate-500 mb-5">يمكنك عرض النتيجة النهائية وإعلان الفائز الآن، أو العودة لاختيار فئات جديدة.</p>
+      <div class="flex flex-col gap-2">
+        <button id="confirm-finish-winner-btn" type="button" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition">إعلان الفائز بالنتيجة الحالية</button>
+        <button id="confirm-back-setup-btn" type="button" class="w-full py-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-sm transition">العودة لاختيار فئات جديدة</button>
+        <button id="confirm-cancel-btn" type="button" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">إلغاء ومتابعة اللعب</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===================== 20 CATEGORIES × 18 QUESTIONS (360 QUESTIONS) =====================
+    const CATEGORIES = [
+  {
+    "id": "football",
+    "name": "كرة القدم",
+    "icon": "⚽",
+    "accent": "bg-emerald-100 text-emerald-700",
+    "questions": [
+      {
+        "points": 100,
+        "q": "كم عدد لاعبي كل فريق داخل أرض الملعب في مباراة كرة القدم الرسمية؟",
+        "a": "11 لاعباً"
+      },
+      {
+        "points": 100,
+        "q": "ما المنتخب الذي توّج ببطولة كأس العالم 2022 في قطر؟",
+        "a": "الأرجنتين"
+      },
+      {
+        "points": 100,
+        "q": "كم دقيقة مدة شوطَي مباراة كرة القدم الرسمية بدون الوقت بدل الضائع؟",
+        "a": "90 دقيقة"
+      },
+      {
+        "points": 100,
+        "q": "ما لون البطاقة التي تعني طرد اللاعب مباشرة من الملعب؟",
+        "a": "البطاقة الحمراء"
+      },
+      {
+        "points": 100,
+        "q": "في أي نادي سعودي يلعب النجم البرتغالي كريستيانو رونالدو منذ عام 2023؟",
+        "a": "نادي النصر السعودي"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم البطولة الأوروبية الأشهر للأندية التي فاز بها ريال مدريد أكثر من أي نادٍ آخر؟",
+        "a": "دوري أبطال أوروبا"
+      },
+      {
+        "points": 300,
+        "q": "من هو اللاعب الأكثر تتويجاً بجائزة الكرة الذهبية في التاريخ وكم مرة فاز بها؟",
+        "a": "ليونيل ميسي (8 مرات)"
+      },
+      {
+        "points": 300,
+        "q": "ما النادي السعودي صاحب الرقم القياسي في التتويج بدوري أبطال آسيا بـ 4 ألقاب؟",
+        "a": "نادي الهلال السعودي"
+      },
+      {
+        "points": 300,
+        "q": "كم مرة فاز المنتخب البرازيلي ببطولة كأس العالم لكرة القدم؟",
+        "a": "5 مرات"
+      },
+      {
+        "points": 300,
+        "q": "ما المنتخب العربي الوحيد الذي وصل إلى نصف نهائي كأس العالم لكرة القدم؟",
+        "a": "منتخب المغرب (كأس العالم 2022)"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم الملعب التاريخي الشهير لنادي برشلونة الإسباني؟",
+        "a": "كامب نو (Camp Nou)"
+      },
+      {
+        "points": 300,
+        "q": "من هو اللاعب السعودي الذي سجل الهدف الشهير في مرمى بلجيكا بكأس العالم 1994؟",
+        "a": "سعيد العويران"
+      },
+      {
+        "points": 500,
+        "q": "في أي عام أُقيمت أول بطولة لكأس العالم لكرة القدم وفي أي دولة؟",
+        "a": "عام 1930 في الأوروغواي"
+      },
+      {
+        "points": 500,
+        "q": "من هو الهداف التاريخي لبطولات كأس العالم لكرة القدم برصيد 16 هدفاً؟",
+        "a": "ميروسلاف كلوزه (ألمانيا)"
+      },
+      {
+        "points": 500,
+        "q": "من هو اللاعب الفرنسي الوحيد الذي سجل 13 هدفاً في نسخة واحدة من كأس العالم (1958)؟",
+        "a": "جاست فونتين"
+      },
+      {
+        "points": 500,
+        "q": "من هو حارس المرمى الوحيد في التاريخ الذي فاز بجائزة الكرة الذهبية؟",
+        "a": "ليف ياشين (عام 1963)"
+      },
+      {
+        "points": 500,
+        "q": "ما النادي الإنجليزي الذي حقق لقب الدوري الإنجليزي الممتاز موسم 2003-2004 دون أي خسارة؟",
+        "a": "أرسنال (اللا هزيمة)"
+      },
+      {
+        "points": 500,
+        "q": "من هو اللاعب الذي سجل أسرع هدف في تاريخ بطولات كأس العالم (بعد 11 ثانية عام 2002)؟",
+        "a": "هاكان شوكور (تركيا)"
+      }
+    ]
+  },
+  {
+    "id": "maps",
+    "name": "خرائط",
+    "icon": "🗺️",
+    "accent": "bg-sky-100 text-sky-700",
+    "questions": [
+      {
+        "points": 100,
+        "type": "map",
+        "countryId": "682",
+        "q": "ما اسم الدولة المحدّدة باللون الأحمر على الخريطة؟",
+        "a": "المملكة العربية السعودية"
+      },
+      {
+        "points": 100,
+        "type": "map",
+        "countryId": "818",
+        "q": "ما اسم الدولة المحدّدة باللون الأحمر على الخريطة؟",
+        "a": "مصر"
+      },
+      {
+        "points": 100,
+        "type": "map",
+        "countryId": "036",
+        "q": "ما اسم الدولة المحدّدة باللون الأحمر على الخريطة؟",
+        "a": "أستراليا"
+      },
+      {
+        "points": 100,
+        "type": "map",
+        "countryId": "380",
+        "q": "ما اسم الدولة المحدّدة باللون الأحمر على الخريطة؟",
+        "a": "إيطاليا"
+      },
+      {
+        "points": 100,
+        "type": "map",
+        "countryId": "076",
+        "q": "ما اسم الدولة المحدّدة باللون الأحمر على الخريطة؟",
+        "a": "البرازيل"
+      },
+      {
+        "points": 100,
+        "type": "map",
+        "countryId": "643",
+        "q": "ما اسم الدولة المحدّدة باللون الأحمر على الخريطة؟",
+        "a": "روسيا"
+      },
+      {
+        "points": 300,
+        "type": "map",
+        "countryId": "392",
+        "q": "ما اسم الدولة المحدّدة باللون الأحمر على الخريطة؟",
+        "a": "اليابان"
+      },
+      {
+        "points": 300,
+        "type": "map",
+        "countryId": "356",
+        "q": "ما اسم الدولة المحدّدة باللون الأحمر على الخريطة؟",
+        "a": "الهند"
+      },
+      {
+        "points": 300,
+        "type": "map",
+        "countryId": "724",
+        "q": "ما اسم الدولة المحدّدة باللون الأحمر على الخريطة؟",
+        "a": "إسبانيا"
+      },
+      {
+        "points": 300,
+        "type": "map",
+        "countryId": "792",
+        "q": "ما اسم الدولة المحدّدة باللون الأحمر على الخريطة؟",
+        "a": "تركيا"
+      },
+      {
+        "points": 300,
+        "type": "map",
+        "countryId": "032",
+        "q": "ما اسم الدولة المحدّدة باللون الأحمر على الخريطة؟",
+        "a": "الأرجنتين"
+      },
+      {
+        "points": 300,
+        "type": "map",
+        "countryId": "484",
+        "q": "ما اسم الدولة المحدّدة باللون الأحمر على الخريطة؟",
+        "a": "المكسيك"
+      },
+      {
+        "points": 500,
+        "type": "map",
+        "countryId": "398",
+        "q": "ما اسم الدولة المحدّدة باللون الأحمر على الخريطة؟",
+        "a": "كازاخستان"
+      },
+      {
+        "points": 500,
+        "type": "map",
+        "countryId": "512",
+        "q": "ما اسم الدولة المحدّدة باللون الأحمر على الخريطة؟",
+        "a": "سلطنة عُمان"
+      },
+      {
+        "points": 500,
+        "type": "map",
+        "countryId": "578",
+        "q": "ما اسم الدولة المحدّدة باللون الأحمر على الخريطة؟",
+        "a": "النرويج"
+      },
+      {
+        "points": 500,
+        "type": "map",
+        "countryId": "450",
+        "q": "ما اسم الدولة المحدّدة باللون الأحمر على الخريطة؟",
+        "a": "مدغشقر"
+      },
+      {
+        "points": 500,
+        "type": "map",
+        "countryId": "764",
+        "q": "ما اسم الدولة المحدّدة باللون الأحمر على الخريطة؟",
+        "a": "تايلاند"
+      },
+      {
+        "points": 500,
+        "type": "map",
+        "countryId": "554",
+        "q": "ما اسم الدولة المحدّدة باللون الأحمر على الخريطة؟",
+        "a": "نيوزيلندا"
+      }
+    ]
+  },
+  {
+    "id": "flags",
+    "name": "أعلام الدول",
+    "icon": "🚩",
+    "accent": "bg-lime-100 text-lime-700",
+    "questions": [
+      {
+        "points": 100,
+        "type": "flag",
+        "flagCode": "sa",
+        "q": "ما اسم الدولة صاحبة هذا العلم؟",
+        "a": "المملكة العربية السعودية"
+      },
+      {
+        "points": 100,
+        "type": "flag",
+        "flagCode": "eg",
+        "q": "ما اسم الدولة صاحبة هذا العلم؟",
+        "a": "مصر"
+      },
+      {
+        "points": 100,
+        "type": "flag",
+        "flagCode": "jp",
+        "q": "ما اسم الدولة صاحبة هذا العلم؟",
+        "a": "اليابان"
+      },
+      {
+        "points": 100,
+        "type": "flag",
+        "flagCode": "br",
+        "q": "ما اسم الدولة صاحبة هذا العلم؟",
+        "a": "البرازيل"
+      },
+      {
+        "points": 100,
+        "type": "flag",
+        "flagCode": "fr",
+        "q": "ما اسم الدولة صاحبة هذا العلم؟",
+        "a": "فرنسا"
+      },
+      {
+        "points": 100,
+        "type": "flag",
+        "flagCode": "it",
+        "q": "ما اسم الدولة صاحبة هذا العلم؟",
+        "a": "إيطاليا"
+      },
+      {
+        "points": 300,
+        "type": "flag",
+        "flagCode": "kr",
+        "q": "ما اسم الدولة صاحبة هذا العلم؟",
+        "a": "كوريا الجنوبية"
+      },
+      {
+        "points": 300,
+        "type": "flag",
+        "flagCode": "gr",
+        "q": "ما اسم الدولة صاحبة هذا العلم؟",
+        "a": "اليونان"
+      },
+      {
+        "points": 300,
+        "type": "flag",
+        "flagCode": "ca",
+        "q": "ما اسم الدولة صاحبة هذا العلم؟",
+        "a": "كندا"
+      },
+      {
+        "points": 300,
+        "type": "flag",
+        "flagCode": "mx",
+        "q": "ما اسم الدولة صاحبة هذا العلم؟",
+        "a": "المكسيك"
+      },
+      {
+        "points": 300,
+        "type": "flag",
+        "flagCode": "ar",
+        "q": "ما اسم الدولة صاحبة هذا العلم؟",
+        "a": "الأرجنتين"
+      },
+      {
+        "points": 300,
+        "type": "flag",
+        "flagCode": "tr",
+        "q": "ما اسم الدولة صاحبة هذا العلم؟",
+        "a": "تركيا"
+      },
+      {
+        "points": 500,
+        "type": "flag",
+        "flagCode": "bt",
+        "q": "ما اسم الدولة صاحبة هذا العلم؟",
+        "a": "بوتان"
+      },
+      {
+        "points": 500,
+        "type": "flag",
+        "flagCode": "ee",
+        "q": "ما اسم الدولة صاحبة هذا العلم؟",
+        "a": "إستونيا"
+      },
+      {
+        "points": 500,
+        "type": "flag",
+        "flagCode": "hr",
+        "q": "ما اسم الدولة صاحبة هذا العلم؟",
+        "a": "كرواتيا"
+      },
+      {
+        "points": 500,
+        "type": "flag",
+        "flagCode": "ke",
+        "q": "ما اسم الدولة صاحبة هذا العلم؟",
+        "a": "كينيا"
+      },
+      {
+        "points": 500,
+        "type": "flag",
+        "flagCode": "cl",
+        "q": "ما اسم الدولة صاحبة هذا العلم؟",
+        "a": "تشيلي"
+      },
+      {
+        "points": 500,
+        "type": "flag",
+        "flagCode": "za",
+        "q": "ما اسم الدولة صاحبة هذا العلم؟",
+        "a": "جنوب أفريقيا"
+      }
+    ]
+  },
+  {
+    "id": "geography",
+    "name": "جغرافيا",
+    "icon": "🌍",
+    "accent": "bg-teal-100 text-teal-700",
+    "questions": [
+      {
+        "points": 100,
+        "q": "ما هي أكبر قارة في العالم من حيث المساحة وعدد السكان؟",
+        "a": "قارة آسيا"
+      },
+      {
+        "points": 100,
+        "q": "ما هو أكبر محيط على وجه الأرض؟",
+        "a": "المحيط الهادئ"
+      },
+      {
+        "points": 100,
+        "q": "ما هي أكبر صحراء رملية حارة في العالم؟",
+        "a": "الصحراء الكبرى (في أفريقيا)"
+      },
+      {
+        "points": 100,
+        "q": "ما هو أعلى جبل في العالم فوق سطح البحر؟",
+        "a": "جبل إيفرست"
+      },
+      {
+        "points": 100,
+        "q": "كم عدد قارات العالم؟",
+        "a": "7 قارات"
+      },
+      {
+        "points": 100,
+        "q": "ما هي أكبر دولة في العالم من حيث المساحة؟",
+        "a": "روسيا"
+      },
+      {
+        "points": 300,
+        "q": "ما هو أطول نهر في قارة أفريقيا؟",
+        "a": "نهر النيل"
+      },
+      {
+        "points": 300,
+        "q": "في أي قارة تقع سلسلة جبال الأنديز؟",
+        "a": "أمريكا الجنوبية"
+      },
+      {
+        "points": 300,
+        "q": "ما هي أصغر دولة مستقلة في العالم من حيث المساحة؟",
+        "a": "دولة الفاتيكان"
+      },
+      {
+        "points": 300,
+        "q": "ما المضيق الذي يفصل بين أوروبا وأفريقيا عند إسبانيا والمغرب؟",
+        "a": "مضيق جبل طارق"
+      },
+      {
+        "points": 300,
+        "q": "ما هي أكبر جزيرة في العالم (غير القارات)؟",
+        "a": "جزيرة غرينلاند"
+      },
+      {
+        "points": 300,
+        "q": "في أي دولة تقع شلالات نياغارا إلى جانب الولايات المتحدة؟",
+        "a": "كندا"
+      },
+      {
+        "points": 500,
+        "q": "ما هو أعمق خندق بحري معروف في محيطات العالم؟",
+        "a": "خندق ماريانا (في المحيط الهادئ)"
+      },
+      {
+        "points": 500,
+        "q": "في أي دولة تقع صحراء أتاكاما التي تُعد من أكثر الأماكن جفافاً على الأرض؟",
+        "a": "تشيلي"
+      },
+      {
+        "points": 500,
+        "q": "ما هي أعمق بحيرة للمياه العذبة في العالم وتقع في روسيا؟",
+        "a": "بحيرة بايكال"
+      },
+      {
+        "points": 500,
+        "q": "ما هي الدولة التي تضم أكبر عدد من البحيرات الطبيعية في العالم؟",
+        "a": "كندا"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم المضيق الذي يفصل بين قارتي آسيا وأمريكا الشمالية؟",
+        "a": "مضيق بيرنغ"
+      },
+      {
+        "points": 500,
+        "q": "ما هي أعلى قمة جبلية في قارة أفريقيا وفي أي دولة تقع؟",
+        "a": "جبل كليمنجارو في تنزانيا"
+      }
+    ]
+  },
+  {
+    "id": "capitals",
+    "name": "عواصم",
+    "icon": "🏙️",
+    "accent": "bg-cyan-100 text-cyan-700",
+    "questions": [
+      {
+        "points": 100,
+        "q": "ما هي عاصمة المملكة العربية السعودية؟",
+        "a": "الرياض"
+      },
+      {
+        "points": 100,
+        "q": "ما هي عاصمة دولة فرنسا؟",
+        "a": "باريس"
+      },
+      {
+        "points": 100,
+        "q": "ما هي عاصمة مصر؟",
+        "a": "القاهرة"
+      },
+      {
+        "points": 100,
+        "q": "ما هي عاصمة اليابان؟",
+        "a": "طوكيو"
+      },
+      {
+        "points": 100,
+        "q": "ما هي عاصمة المملكة المتحدة (بريطانيا)؟",
+        "a": "لندن"
+      },
+      {
+        "points": 100,
+        "q": "ما هي عاصمة إيطاليا؟",
+        "a": "روما"
+      },
+      {
+        "points": 300,
+        "q": "ما هي عاصمة أستراليا؟",
+        "a": "كانبرا"
+      },
+      {
+        "points": 300,
+        "q": "ما هي عاصمة كندا؟",
+        "a": "أوتاوا"
+      },
+      {
+        "points": 300,
+        "q": "ما هي عاصمة تركيا؟",
+        "a": "أنقرة"
+      },
+      {
+        "points": 300,
+        "q": "ما هي عاصمة البرازيل؟",
+        "a": "برازيليا"
+      },
+      {
+        "points": 300,
+        "q": "ما هي عاصمة المغرب؟",
+        "a": "الرباط"
+      },
+      {
+        "points": 300,
+        "q": "ما هي عاصمة الأرجنتين؟",
+        "a": "بوينس آيرس"
+      },
+      {
+        "points": 500,
+        "q": "ما هي عاصمة دولة كازاخستان؟",
+        "a": "أستانا"
+      },
+      {
+        "points": 500,
+        "q": "ما هي عاصمة دولة نيجيريا؟",
+        "a": "أبوجا"
+      },
+      {
+        "points": 500,
+        "q": "ما هي عاصمة دولة نيوزيلندا؟",
+        "a": "ويلينغتون"
+      },
+      {
+        "points": 500,
+        "q": "ما هي عاصمة دولة سويسرا الفعلية (مقر الحكومة الفيدرالية)؟",
+        "a": "برن"
+      },
+      {
+        "points": 500,
+        "q": "ما هي عاصمة دولة آيسلندا وأقصى عاصمة في الشمال؟",
+        "a": "ريكيافيك"
+      },
+      {
+        "points": 500,
+        "q": "ما هي عاصمة دولة منغوليا؟",
+        "a": "أولان باتور"
+      }
+    ]
+  },
+  {
+    "id": "games",
+    "name": "ألعاب الفيديو",
+    "icon": "🎮",
+    "accent": "bg-violet-100 text-violet-700",
+    "questions": [
+      {
+        "points": 100,
+        "q": "ما اسم الشخصية الشهيرة ذات القبعة الحمراء في ألعاب شركة نينتندو؟",
+        "a": "ماريو (Super Mario)"
+      },
+      {
+        "points": 100,
+        "q": "ما اللعبة الشهيرة التي تعتمد على البناء والبقاء باستخدام المكعبات؟",
+        "a": "ماينكرافت (Minecraft)"
+      },
+      {
+        "points": 100,
+        "q": "ما لون القنفذ السريع الشهير سونيك (Sonic) في ألعاب سيجا؟",
+        "a": "أزرق"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم الشركة التي تصنع أجهزة بلايستيشن (PlayStation)؟",
+        "a": "شركة سوني (Sony)"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم اللعبة الجماعية الشهيرة التي يهبط فيها 100 لاعب من حافلة طائرة؟",
+        "a": "فورتنايت (Fortnite)"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم الشخصية الصفراء الكهربائية الأشهر في عالم بوكيمون؟",
+        "a": "بيكاتشو"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم الشركة المطوّرة لسلسلة ألعاب GTA وRed Dead Redemption؟",
+        "a": "روكستار جيمز (Rockstar Games)"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم البطل الرئيسي في سلسلة ألعاب The Legend of Zelda؟",
+        "a": "لينك (Link)"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم بطل سلسلة ألعاب God of War؟",
+        "a": "كريتوس (Kratos)"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم المدينة الخيالية التي تدور فيها أحداث لعبة GTA V؟",
+        "a": "لوس سانتوس (Los Santos)"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم المطور السويدي الذي ابتكر لعبة ماينكرافت في البداية؟",
+        "a": "ماركوس بيرسون (Notch)"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم اللعبة التي تغيّر اسم سلسلة FIFA إليها من شركة EA عام 2023؟",
+        "a": "EA Sports FC"
+      },
+      {
+        "points": 500,
+        "q": "في أي عام صدر جهاز PlayStation 2 الأكثر مبيعاً في تاريخ أجهزة الألعاب؟",
+        "a": "عام 2000"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم الاستوديو الياباني الذي طوّر لعبتي Elden Ring وDark Souls؟",
+        "a": "فروم سوفتوير (FromSoftware)"
+      },
+      {
+        "points": 500,
+        "q": "من هو المخرج الياباني الشهير الذي ابتكر سلسلة Metal Gear وDeath Stranding؟",
+        "a": "هيديو كوجيما"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم العالم الخيالي الذي تدور فيه أحداث لعبة The Witcher 3؟",
+        "a": "القارة (The Continent)"
+      },
+      {
+        "points": 500,
+        "q": "ما أول لعبة فيديو حازت رسمياً على جائزة لعبة العام في حفل The Game Awards عام 2014؟",
+        "a": "Dragon Age: Inquisition"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم البطل الرئيسي في لعبة Red Dead Redemption 2؟",
+        "a": "آرثر مورغان (Arthur Morgan)"
+      }
+    ]
+  },
+  {
+    "id": "saudi_gulf",
+    "name": "السعودية والخليج",
+    "icon": "🌴",
+    "accent": "bg-green-100 text-green-700",
+    "questions": [
+      {
+        "points": 100,
+        "q": "في أي تاريخ ميلادي يُحتفل باليوم الوطني السعودي كل عام؟",
+        "a": "23 سبتمبر"
+      },
+      {
+        "points": 100,
+        "q": "كم عدد الدول الأعضاء في مجلس التعاون لدول الخليج العربية؟",
+        "a": "6 دول"
+      },
+      {
+        "points": 100,
+        "q": "ما هي العملة الرسمية للمملكة العربية السعودية؟",
+        "a": "الريال السعودي"
+      },
+      {
+        "points": 100,
+        "q": "في أي مدينة سعودية يقع المسجد النبوي الشريف؟",
+        "a": "المدينة المنورة"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم الجسر البحري الذي يربط بين السعودية ومملكة البحرين؟",
+        "a": "جسر الملك فهد"
+      },
+      {
+        "points": 100,
+        "q": "في أي تاريخ ميلادي يُحتفل بيوم التأسيس السعودي؟",
+        "a": "22 فبراير"
+      },
+      {
+        "points": 300,
+        "q": "ما هي أكبر واحة نخيل طبيعية في العالم وتقع شرق المملكة العربية السعودية؟",
+        "a": "واحة الأحساء"
+      },
+      {
+        "points": 300,
+        "q": "ما أول موقع سعودي سُجّل في قائمة التراث العالمي لليونسكو عام 2008؟",
+        "a": "الحِجر (مدائن صالح) في العُلا"
+      },
+      {
+        "points": 300,
+        "q": "كم عدد المناطق الإدارية في المملكة العربية السعودية؟",
+        "a": "13 منطقة إدارية"
+      },
+      {
+        "points": 300,
+        "q": "ما هي أكبر صحراء رملية متصلة في العالم وتقع في جنوب السعودية والجزيرة العربية؟",
+        "a": "صحراء الربع الخالي"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم البرج الشهير في الرياض الذي يتميز بفتحة علوية مقوسة وجسر مشاهدات؟",
+        "a": "برج المملكة"
+      },
+      {
+        "points": 300,
+        "q": "ما هي العملة الرسمية لدولة الكويت؟",
+        "a": "الدينار الكويتي"
+      },
+      {
+        "points": 500,
+        "q": "في أي عام ميلادي تأسست الدولة السعودية الأولى على يد الإمام محمد بن سعود؟",
+        "a": "عام 1727م (1139 هـ)"
+      },
+      {
+        "points": 500,
+        "q": "في أي عام افتُتح جسر الملك فهد الرابط بين السعودية والبحرين رسمياً؟",
+        "a": "عام 1986"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم أعلى قمة جبلية في المملكة العربية السعودية وتقع في منطقة عسير؟",
+        "a": "جبل السودة (فرواع)"
+      },
+      {
+        "points": 500,
+        "q": "في أي عام تأسس مجلس التعاون لدول الخليج العربية وفي أي مدينة؟",
+        "a": "عام 1981 في أبوظبي"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم الحي التاريخي بالدرعية المسجّل في اليونسكو وكان عاصمة الدولة السعودية الأولى؟",
+        "a": "حي الطريف"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم أول بئر نفط تجارية اكتُشفت في المملكة العربية السعودية عام 1938؟",
+        "a": "بئر الدمام رقم 7 (بئر الخير)"
+      }
+    ]
+  },
+  {
+    "id": "history",
+    "name": "تاريخ وحضارات",
+    "icon": "🏛️",
+    "accent": "bg-amber-100 text-amber-700",
+    "questions": [
+      {
+        "points": 100,
+        "q": "أي حضارة قديمة اشتهرت ببناء الأهرامات وأبو الهول؟",
+        "a": "الحضارة المصرية القديمة"
+      },
+      {
+        "points": 100,
+        "q": "من هو القائد المسلم الذي استعاد بيت المقدس بعد معركة حطين؟",
+        "a": "صلاح الدين الأيوبي"
+      },
+      {
+        "points": 100,
+        "q": "في أي قارة نشأت الحضارة الرومانية القديمة؟",
+        "a": "قارة أوروبا"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم السفينة العملاقة التي غرقت في أول رحلة لها عام 1912؟",
+        "a": "سفينة تايتانيك"
+      },
+      {
+        "points": 100,
+        "q": "من هو أول إنسان سار على سطح القمر عام 1969؟",
+        "a": "نيل أرمسترونغ"
+      },
+      {
+        "points": 100,
+        "q": "في أي عام انتهت الحرب العالمية الثانية؟",
+        "a": "عام 1945"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم المدينة الأثرية الوردية المنحوتة في الصخر جنوب الأردن؟",
+        "a": "البتراء"
+      },
+      {
+        "points": 300,
+        "q": "في أي عام سقط جدار برلين الذي كان يقسم العاصمة الألمانية؟",
+        "a": "عام 1989"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم الدولة الإسلامية التي كانت عاصمتها بغداد وبُني فيها بيت الحكمة؟",
+        "a": "الدولة العباسية"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم القائد العسكري الفرنسي الذي نُفي إلى جزيرة سانت هيلينا بعد معركة واترلو؟",
+        "a": "نابليون بونابرت"
+      },
+      {
+        "points": 300,
+        "q": "في أي عام بدأت الحرب العالمية الأولى؟",
+        "a": "عام 1914"
+      },
+      {
+        "points": 300,
+        "q": "ما الحضارة القديمة التي اشتهرت ببناء حدائق بابل المعلقة؟",
+        "a": "الحضارة البابلية (بلاد الرافدين)"
+      },
+      {
+        "points": 500,
+        "q": "من هو العالم الأندلسي الذي لُقّب بأبي الجراحة الحديثة وألّف كتاب التصريف؟",
+        "a": "أبو القاسم الزهراوي"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم المعاهدة التي أنهت الحرب العالمية الأولى رسمياً عام 1919؟",
+        "a": "معاهدة فرساي"
+      },
+      {
+        "points": 500,
+        "q": "في أي عام سقطت مدينة القسطنطينية على يد السلطان محمد الفاتح؟",
+        "a": "عام 1453م"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم العالم العربي مؤسس علم الاجتماع ومؤلف كتاب المقدمة؟",
+        "a": "ابن خلدون"
+      },
+      {
+        "points": 500,
+        "q": "في أي عام وُقّعت وثيقة الماغنا كارتا (العهد الأعظم) التاريخية في إنجلترا؟",
+        "a": "عام 1215م"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم الحضارة القديمة التي كانت عاصمتها تينوختيتلان في المكسيك الحالية؟",
+        "a": "حضارة الأزتيك"
+      }
+    ]
+  },
+  {
+    "id": "science",
+    "name": "علوم وفضاء",
+    "icon": "🚀",
+    "accent": "bg-blue-100 text-blue-700",
+    "questions": [
+      {
+        "points": 100,
+        "q": "ما هو أقرب كوكب إلى الشمس في المجموعة الشمسية؟",
+        "a": "كوكب عطارد"
+      },
+      {
+        "points": 100,
+        "q": "ما هو الكوكب الذي يُعرف باسم الكوكب الأحمر؟",
+        "a": "المريخ"
+      },
+      {
+        "points": 100,
+        "q": "ما هو الغاز الأساسي الذي نتنفسه للبقاء على قيد الحياة؟",
+        "a": "الأكسجين"
+      },
+      {
+        "points": 100,
+        "q": "ما هو أكبر كوكب في المجموعة الشمسية؟",
+        "a": "كوكب المشتري"
+      },
+      {
+        "points": 100,
+        "q": "عند أي درجة حرارة مئوية يغلي الماء النقي عند مستوى سطح البحر؟",
+        "a": "100 درجة مئوية"
+      },
+      {
+        "points": 100,
+        "q": "ما هي الصيغة الكيميائية للماء؟",
+        "a": "H2O"
+      },
+      {
+        "points": 300,
+        "q": "ما هو الرمز الكيميائي لعنصر الذهب في الجدول الدوري؟",
+        "a": "Au"
+      },
+      {
+        "points": 300,
+        "q": "كم عدد الكروموسومات في الخلية البشرية الطبيعية؟",
+        "a": "46 كروموسوماً (23 زوجاً)"
+      },
+      {
+        "points": 300,
+        "q": "ما هو الغاز الأكثر وفرة في الغلاف الجوي للأرض (بنسبة تقارب 78%)؟",
+        "a": "النيتروجين"
+      },
+      {
+        "points": 300,
+        "q": "كم عدد العظام في جسم الإنسان البالغ؟",
+        "a": "206 عظمة"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم المجرة التي تقع فيها مجموعتنا الشمسية؟",
+        "a": "مجرة درب التبانة"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم الفيتامين الذي ينتجه جسم الإنسان عند التعرض لأشعة الشمس؟",
+        "a": "فيتامين د (Vitamin D)"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم أكبر قمر يدور حول كوكب زحل؟",
+        "a": "تيتان (Titan)"
+      },
+      {
+        "points": 500,
+        "q": "ما هي فصيلة الدم التي تُعرف بـ المتبرع العام لخلايا الدم الحمراء؟",
+        "a": "O سالب (O-)"
+      },
+      {
+        "points": 500,
+        "q": "ما الكوكب الذي يدور حول محوره من الشرق إلى الغرب عكس معظم كواكب المجموعة الشمسية؟",
+        "a": "كوكب الزهرة"
+      },
+      {
+        "points": 500,
+        "q": "ما هو الرمز الكيميائي لعنصر التنغستن في الجدول الدوري؟",
+        "a": "W"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم أكبر عظمة في جسم الإنسان؟",
+        "a": "عظمة الفخذ (Femur)"
+      },
+      {
+        "points": 500,
+        "q": "كم تبلغ سرعة الضوء في الفراغ تقريباً بالكيلومتر في الثانية؟",
+        "a": "300,000 كيلومتر في الثانية"
+      }
+    ]
+  },
+  {
+    "id": "movies",
+    "name": "أفلام ومسلسلات",
+    "icon": "🎬",
+    "accent": "bg-rose-100 text-rose-700",
+    "questions": [
+      {
+        "points": 100,
+        "q": "ما اسم الفيلم الشهير الذي يروي قصة غرق سفينة ضخمة عام 1912 ببطولة ليوناردو دي كابريو؟",
+        "a": "تايتانيك (Titanic)"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم البطل الخارق الذي يتسلق الجدران ويطلق شباك العنكبوت في أفلام مارفل؟",
+        "a": "سبايدرمان"
+      },
+      {
+        "points": 100,
+        "q": "ما المسلسل الكوميدي السعودي الرمضاني الأشهر من بطولة ناصر القصبي وعبدالله السدحان؟",
+        "a": "طاش ما طاش"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم البطل الخارق الذي يرتدي بدلة حديدية حمراء وذهبية واسمه الحقيقي توني ستارك؟",
+        "a": "آيرون مان (الرجل الحديدي)"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم الأسد الصغير بطل فيلم ديزني الشهير الملك الأسد؟",
+        "a": "سيمبا"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم المدرسة السحرية التي يدرس فيها هاري بوتر؟",
+        "a": "هوغوورتس (Hogwarts)"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم المسلسل الشهير الذي تدور أحداثه حول مدرس كيمياء يُدعى والتر وايت؟",
+        "a": "بريكنغ باد (Breaking Bad)"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم المسلسل الكوري الشهير الذي يتنافس فيه اللاعبون في ألعاب أطفال قاتلة من أجل جائزة مالية؟",
+        "a": "لعبة الحبار (Squid Game)"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم المسلسل الإسباني الشهير حول عصابة ترتدي أقنعة دالي وتقتحم دار سك العملة؟",
+        "a": "لا كاسا دي بابيل (Money Heist)"
+      },
+      {
+        "points": 300,
+        "q": "من هو الممثل الذي جسّد شخصية جاك سبارو في سلسلة قراصنة الكاريبي؟",
+        "a": "جوني ديب"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم الفيلم الذي يحتفظ بالمركز الأول كأعلى إيرادات في تاريخ شباك التذاكر العالمي؟",
+        "a": "أفاتار (Avatar 2009)"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم المدينة الخيالية التي يحميها باتمان في أفلام DC؟",
+        "a": "غوثام (Gotham)"
+      },
+      {
+        "points": 500,
+        "q": "من هو المخرج الذي أخرج أفلام Inception وInterstellar وOppenheimer؟",
+        "a": "كريستوفر نولان"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم أول فيلم غير ناطق بالإنجليزية يفوز بجائزة الأوسكار لأفضل فيلم عام 2020؟",
+        "a": "طفيلي (Parasite)"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم الفيلم الكلاسيكي الشهير المتصدر لقائمة أفضل الأفلام على IMDb وتدور أحداثه داخل سجن؟",
+        "a": "الخلاص من شاوشانك (The Shawshank Redemption)"
+      },
+      {
+        "points": 500,
+        "q": "من هو الممثل الذي فاز بجائزة الأوسكار بعد وفاته عن دور الجوكر في فيلم The Dark Knight؟",
+        "a": "هيث ليدجر"
+      },
+      {
+        "points": 500,
+        "q": "كم عدد جوائز الأوسكار التي حصدها فيلم Lord of the Rings: The Return of the King؟",
+        "a": "11 جائزة أوسكار"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم المسلسل الدرامي الشهير الذي تدور أحداثه حول عائلة سوبراونو في نيوجيرسي؟",
+        "a": "آل سوبرانو (The Sopranos)"
+      }
+    ]
+  },
+  {
+    "id": "tech",
+    "name": "تقنية ومخترعات",
+    "icon": "💻",
+    "accent": "bg-indigo-100 text-indigo-700",
+    "questions": [
+      {
+        "points": 100,
+        "q": "ما الشركة التي أطلقت أول هاتف آيفون (iPhone) عام 2007؟",
+        "a": "شركة أبل (Apple)"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم نظام التشغيل الأكثر انتشاراً على أجهزة الكمبيوتر المكتبية من شركة مايكروسوفت؟",
+        "a": "ويندوز (Windows)"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم أشهر محرك بحث على الإنترنت في العالم؟",
+        "a": "جوجل (Google)"
+      },
+      {
+        "points": 100,
+        "q": "ما الأداة الرئيسية التي نستخدمها لإدخال النصوص والكتابة على جهاز الكمبيوتر؟",
+        "a": "لوحة المفاتيح (الكيبورد)"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم التطبيق الشهير للمراسلة الفورية ذو الشعار الأخضر؟",
+        "a": "واتساب (WhatsApp)"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم نظام التشغيل المخصص لهواتف أبل (آيفون)؟",
+        "a": "iOS"
+      },
+      {
+        "points": 300,
+        "q": "كم عدد البِت (Bits) في البايت (Byte) الواحد؟",
+        "a": "8 بت"
+      },
+      {
+        "points": 300,
+        "q": "ما اللغة الأساسية المستخدمة لهيكلة صفحات الويب ويُختصر اسمها بـ HTML؟",
+        "a": "لغة ترميز النص الفائق (HyperText Markup Language)"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم وحدة الذاكرة المؤقتة السريعة في الحاسوب التي يُرمز لها بـ RAM؟",
+        "a": "ذاكرة الوصول العشوائي"
+      },
+      {
+        "points": 300,
+        "q": "من هو المخترع الذي طوّر المصباح الكهربائي التجاري وأسس مختبر مينلو بارك؟",
+        "a": "توماس إديسون"
+      },
+      {
+        "points": 300,
+        "q": "ماذا يعني اختصار CPU في أجهزة الكمبيوتر؟",
+        "a": "وحدة المعالجة المركزية"
+      },
+      {
+        "points": 300,
+        "q": "في أي عام تأسس موقع يوتيوب (YouTube)؟",
+        "a": "عام 2005"
+      },
+      {
+        "points": 500,
+        "q": "من هو العالم البريطاني الذي اخترع شبكة الويب العالمية (World Wide Web) عام 1989؟",
+        "a": "تيم بيرنرز لي"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم أول لغة برمجة عالية المستوى طوّرتها شركة IBM في خمسينيات القرن الماضي؟",
+        "a": "فورتران (Fortran)"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم عالم الرياضيات البريطاني الذي يُعد الأب المؤسس لعلم الحاسوب ووضع اختبار الذكاء الاصطناعي؟",
+        "a": "آلان تورينغ"
+      },
+      {
+        "points": 500,
+        "q": "كم يساوي الكيلوبايت الثنائي (KiB) من البايتات في علوم الحاسوب؟",
+        "a": "1024 بايت"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم البروتوكول الآمن الذي يظهر في بداية روابط المواقع المشفّرة (HTTPS)؟",
+        "a": "بروتوكول نقل النص الفائق الآمن"
+      },
+      {
+        "points": 500,
+        "q": "في أي عام أُرسل أول بريد إلكتروني (Email) في التاريخ على يد راي توملينسون؟",
+        "a": "عام 1971"
+      }
+    ]
+  },
+  {
+    "id": "animals",
+    "name": "عالم الحيوان",
+    "icon": "🦁",
+    "accent": "bg-orange-100 text-orange-700",
+    "questions": [
+      {
+        "points": 100,
+        "q": "ما هو أسرع حيوان بري في العالم؟",
+        "a": "الفهد الصياد (الشيتا)"
+      },
+      {
+        "points": 100,
+        "q": "ما هو أكبر حيوان حي على وجه الأرض؟",
+        "a": "الحوت الأزرق"
+      },
+      {
+        "points": 100,
+        "q": "ما هو الحيوان الذي يُلقّب بـ سفينة الصحراء؟",
+        "a": "الجمل"
+      },
+      {
+        "points": 100,
+        "q": "ما هو أطول حيوان بري في العالم؟",
+        "a": "الزرافة"
+      },
+      {
+        "points": 100,
+        "q": "كم عدد أرجل العنكبوت؟",
+        "a": "8 أرجل"
+      },
+      {
+        "points": 100,
+        "q": "ما هو الحيوان الذي يُلقّب بملك الغابة؟",
+        "a": "الأسد"
+      },
+      {
+        "points": 300,
+        "q": "كم عدد قلوب الأخطبوط؟",
+        "a": "3 قلوب"
+      },
+      {
+        "points": 300,
+        "q": "ما الطائر الوحيد القادر على الطيران إلى الخلف بمهارة؟",
+        "a": "الطائر الطنّان"
+      },
+      {
+        "points": 300,
+        "q": "ما هو الحيوان الثديي الوحيد القادر على الطيران الحقيقي المستمر؟",
+        "a": "الخفاش"
+      },
+      {
+        "points": 300,
+        "q": "أين تحتفظ أنثى الكنغر بصغيرها بعد الولادة لحمايته وإرضاعه؟",
+        "a": "في الجراب (الكيس البطني)"
+      },
+      {
+        "points": 300,
+        "q": "ما هو أسرع طائر في العالم عند الانقضاض على فريسته؟",
+        "a": "صقر الشاهين"
+      },
+      {
+        "points": 300,
+        "q": "ما لون لسان الزرافة تقريباً؟",
+        "a": "أزرق داكن / أسود مائل للبنفسجي"
+      },
+      {
+        "points": 500,
+        "q": "ما الحيوان الذي يتمتع بأعلى ضغط دم بين جميع الثدييات بسبب طول رقبته؟",
+        "a": "الزرافة"
+      },
+      {
+        "points": 500,
+        "q": "ما الحيوان الذي يمتلك أكبر عينين بين جميع الحيوانات على كوكب الأرض؟",
+        "a": "الحبار العملاق"
+      },
+      {
+        "points": 500,
+        "q": "ما هو الحيوان الثديي البحري الذي يمتلك سناً حلزونية طويلة تشبه قرن وحيد القرن؟",
+        "a": "حوت النروال (Narwhal)"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم الحيوان الثديي الأسترالي النادر الذي يضع البيض بدلاً من الولادة وله منقار يشبه البط؟",
+        "a": "خلد الماء (البلاتيبوس)"
+      },
+      {
+        "points": 500,
+        "q": "كم تبلغ مدة حمل أنثى الفيل الأفريقي تقريباً بالأشهر؟",
+        "a": "نحو 22 شهراً"
+      },
+      {
+        "points": 500,
+        "q": "ما لون دم الأخطبوط بسبب احتوائه على النحاس بدلاً من الحديد؟",
+        "a": "أزرق"
+      }
+    ]
+  },
+  {
+    "id": "food",
+    "name": "أكلات ومطابخ",
+    "icon": "🍽️",
+    "accent": "bg-yellow-100 text-yellow-700",
+    "questions": [
+      {
+        "points": 100,
+        "q": "ما الطبق الشعبي الأشهر في السعودية ويتكون أساساً من الأرز واللحم أو الدجاج؟",
+        "a": "الكبسة"
+      },
+      {
+        "points": 100,
+        "q": "ما الدولة التي ينحدر منها طبق السوشي الشهير؟",
+        "a": "اليابان"
+      },
+      {
+        "points": 100,
+        "q": "ما الدولة التي اشتهرت عالمياً بأطباق البيتزا والباستا؟",
+        "a": "إيطاليا"
+      },
+      {
+        "points": 100,
+        "q": "ما هو المكون الأساسي لصناعة الشوكولاتة؟",
+        "a": "الكاكاو"
+      },
+      {
+        "points": 100,
+        "q": "ما هو الطبق الشعبي المصري الأشهر المكوّن من الأرز والمعكرونة والعدس والصلصة؟",
+        "a": "الكشري"
+      },
+      {
+        "points": 100,
+        "q": "ما المكون الرئيسي الذي تُصنع منه البطاطس المقلية؟",
+        "a": "البطاطس"
+      },
+      {
+        "points": 300,
+        "q": "ما هو أغلى نوع من التوابل في العالم من حيث الوزن؟",
+        "a": "الزعفران"
+      },
+      {
+        "points": 300,
+        "q": "ما المكون الرئيسي لصلصة الغواكامولي المكسيكية الشهيرة؟",
+        "a": "الأفوكادو"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم الطبق الأردني الوطني الشهير المكوّن من اللحم والأرز والجميد؟",
+        "a": "المنسف"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم الفاكهة التي يُصنع منها الزبيب بعد تجفيفها؟",
+        "a": "العنب"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم الحلويات الإيطالية الشهيرة المكوّنة من القهوة وجبنة الماسكاربوني والبسكويت؟",
+        "a": "التيراميسو"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم الطبق السعودي التراثي الذي يُعد من القمح المجروش المطبوخ مع اللبن؟",
+        "a": "الجريش"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم المدينة الإيطالية التي نشأت فيها البيتزا النابولية الأصلية؟",
+        "a": "نابولي"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم الجبن اليوناني الأبيض المالح الشهير المستخدم في السلطة اليونانية؟",
+        "a": "جبنة الفيتا (Feta)"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم المكون الرئيسي الذي تُصنع منه صلصة الطحينة؟",
+        "a": "بذور السمسم"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم الطبق الإسباني الشهير بالأرز والزعفران والمأكولات البحرية الذي نشأ في فالنسيا؟",
+        "a": "الباييا (Paella)"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم الشوربة اليابانية التقليدية المصنوعة من معجون فول الصويا المخمّر؟",
+        "a": "شوربة الميسو (Miso)"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم الفاكهة الاستوائية ذات القشرة الشائكة والرائحة القوية جداً التي تُلقّب بملكة الفواكه في جنوب شرق آسيا؟",
+        "a": "الدوريان (Durian)"
+      }
+    ]
+  },
+  {
+    "id": "riddles",
+    "name": "ألغاز وذكاء",
+    "icon": "🧩",
+    "accent": "bg-purple-100 text-purple-700",
+    "questions": [
+      {
+        "points": 100,
+        "q": "شيء كلما أخذت منه كَبُر، وكلما أضفت إليه صَغُر.. فما هو؟",
+        "a": "الحفرة"
+      },
+      {
+        "points": 100,
+        "q": "له أسنان كثيرة لكنه لا يعض، فما هو؟",
+        "a": "المشط"
+      },
+      {
+        "points": 100,
+        "q": "ما هو الشيء الذي يكتب ولا يقرأ؟",
+        "a": "القلم"
+      },
+      {
+        "points": 100,
+        "q": "له عقارب لكنه لا يلدغ، فما هو؟",
+        "a": "الساعة"
+      },
+      {
+        "points": 100,
+        "q": "ما هو الشيء الذي كلما زاد نقص؟",
+        "a": "العمر"
+      },
+      {
+        "points": 100,
+        "q": "يسمع بلا أذن ويتكلم بلا لسان، فما هو؟",
+        "a": "الهاتف"
+      },
+      {
+        "points": 300,
+        "q": "إذا كان أمامك 3 تفاحات وأخذت منها تفاحتين، فكم تفاحة أصبحت معك؟",
+        "a": "تفاحتان (اللتان أخذتهما!)"
+      },
+      {
+        "points": 300,
+        "q": "ما هو الشيء الذي يمشي بلا أرجل ويبكي بلا عيون؟",
+        "a": "السحاب"
+      },
+      {
+        "points": 300,
+        "q": "ما هو الشيء الذي يُكسر بمجرد أن تنطق باسمه؟",
+        "a": "الصمت"
+      },
+      {
+        "points": 300,
+        "q": "شيء تشتريه لونه أسود، وتستخدمه يصبح أحمر، وعندما تنتهي منه يصبح رمادياً.. ما هو؟",
+        "a": "الفحم"
+      },
+      {
+        "points": 300,
+        "q": "إذا كنت في سباق وتجاوزت الشخص الذي في المركز الثاني، ففي أي مركز أصبحت؟",
+        "a": "المركز الثاني"
+      },
+      {
+        "points": 300,
+        "q": "ما هو الشيء الذي يبلّلك أكثر كلما جفّفك؟",
+        "a": "المنشفة"
+      },
+      {
+        "points": 500,
+        "q": "ما هي الأشهر الميلادية التي تحتوي على 28 يوماً؟",
+        "a": "جميع الأشهر الميلادية الـ 12"
+      },
+      {
+        "points": 500,
+        "q": "والد سارة لديه 5 بنات: نانا، نيني، نونو، نينو.. فما اسم البنت الخامسة؟",
+        "a": "سارة"
+      },
+      {
+        "points": 500,
+        "q": "ما هو الرقم الذي إذا ضربته في نفسه وأضفت إليه نفسه كان الناتج 30؟",
+        "a": "الرقم 5 (5×5 + 5 = 30)"
+      },
+      {
+        "points": 500,
+        "q": "له مدن بلا بيوت، وجبال بلا أشجار، وبحار بلا ماء.. فما هو؟",
+        "a": "الخريطة"
+      },
+      {
+        "points": 500,
+        "q": "تحتاج 5 آلات إلى 5 دقائق لصنع 5 قطع؛ فكم دقيقة تحتاج 100 آلة لصنع 100 قطعة؟",
+        "a": "5 دقائق"
+      },
+      {
+        "points": 500,
+        "q": "شخص وُلد قبل أبيه، ومات قبل أمه، ودُفن في بطن جدته.. من هو؟",
+        "a": "هابيل بن آدم (وُلد قبل موت أبيه، ومات قبل أمه، ودُفن في الأرض)"
+      }
+    ]
+  },
+  {
+    "id": "cars",
+    "name": "سيارات ومحركات",
+    "icon": "🏎️",
+    "accent": "bg-red-100 text-red-700",
+    "questions": [
+      {
+        "points": 100,
+        "q": "ما الدولة المصنّعة لسيارات تويوتا؟",
+        "a": "اليابان"
+      },
+      {
+        "points": 100,
+        "q": "ما الحيوان الموجود في شعار شركة فيراري الإيطالية؟",
+        "a": "الحصان الجامح"
+      },
+      {
+        "points": 100,
+        "q": "كم عدد الحلقات المتداخلة في شعار شركة السيارات الألمانية أودي (Audi)؟",
+        "a": "4 حلقات"
+      },
+      {
+        "points": 100,
+        "q": "ما الدولة التي يقع فيها المقر الرئيسي لشركة مرسيدس-بنز؟",
+        "a": "ألمانيا"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم شركة السيارات الكهربائية الأشهر التي يقودها إيلون ماسك؟",
+        "a": "تسلا (Tesla)"
+      },
+      {
+        "points": 100,
+        "q": "ما الدولة المصنّعة لسيارات هيونداي وكيا؟",
+        "a": "كوريا الجنوبية"
+      },
+      {
+        "points": 300,
+        "q": "ما العلامة التجارية الفاخرة التابعة لشركة تويوتا اليابانية؟",
+        "a": "لكزس (Lexus)"
+      },
+      {
+        "points": 300,
+        "q": "ما الحيوان الذي يظهر في شعار شركة لامبورغيني الإيطالية؟",
+        "a": "الثور"
+      },
+      {
+        "points": 300,
+        "q": "ما الدولة التي نشأت فيها شركة سيارات فولفو (Volvo)؟",
+        "a": "السويد"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم السيارة الرياضية الأمريكية الشهيرة من فورد والتي يحمل شعارها حصاناً راكضاً؟",
+        "a": "فورد موستانج"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم سيارة الدفع الرباعي الأسطورية من تويوتا المشهورة باسم مفخرة الأرض؟",
+        "a": "لاندكروزر"
+      },
+      {
+        "points": 300,
+        "q": "ما الدولة التي تنحدر منها شركة سيارات بوجاتي (Bugatti) الخارقة؟",
+        "a": "فرنسا"
+      },
+      {
+        "points": 500,
+        "q": "ماذا كانت تصنع شركة لامبورغيني الإيطالية قبل دخولها عالم السيارات الرياضية؟",
+        "a": "الجرارات الزراعية"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم أول سيارة إنتاج تجاري واسعة الانتشار صنعها هنري فورد عام 1908؟",
+        "a": "فورد موديل تي (Ford Model T)"
+      },
+      {
+        "points": 500,
+        "q": "ماذا تعني الحروف الثلاثة BMW في اسم الشركة الألمانية؟",
+        "a": "مصانع المحركات البافارية (Bayerische Motoren Werke)"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم المهندس الألماني الذي اخترع أول سيارة عملية تعمل بمحرك احتراق داخلي عام 1886؟",
+        "a": "كارل بنز"
+      },
+      {
+        "points": 500,
+        "q": "ما الدولة التي تُصنع فيها سيارات كوينيجسيج (Koenigsegg) الخارقة؟",
+        "a": "السويد"
+      },
+      {
+        "points": 500,
+        "q": "كم أسطوانة يمتلك محرك سيارة بوجاتي شيرون الشهير (W16)؟",
+        "a": "16 أسطوانة"
+      }
+    ]
+  },
+  {
+    "id": "general",
+    "name": "ثقافة عامة",
+    "icon": "💡",
+    "accent": "bg-pink-100 text-pink-700",
+    "questions": [
+      {
+        "points": 100,
+        "q": "كم عدد ألوان قوس قزح الأساسية؟",
+        "a": "7 ألوان"
+      },
+      {
+        "points": 100,
+        "q": "كم عدد أيام السنة الكبيسة؟",
+        "a": "366 يوماً"
+      },
+      {
+        "points": 100,
+        "q": "كم عدد أحرف اللغة العربية؟",
+        "a": "28 حرفاً"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم اللوحة الفنية الأشهر التي رسمها ليوناردو دافنشي؟",
+        "a": "الموناليزا"
+      },
+      {
+        "points": 100,
+        "q": "كم عدد الساعات في يومين كاملين؟",
+        "a": "48 ساعة"
+      },
+      {
+        "points": 100,
+        "q": "ما هي اللغة الرسمية الأكثر تحدثاً في البرازيل؟",
+        "a": "اللغة البرتغالية"
+      },
+      {
+        "points": 300,
+        "q": "كم عدد المربعات في لوحة الشطرنج القياسية؟",
+        "a": "64 مربعاً"
+      },
+      {
+        "points": 300,
+        "q": "ما هو المعدن الوحيد الذي يكون في الحالة السائلة في درجة حرارة الغرفة؟",
+        "a": "الزئبق"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم العملة الموحّدة التي تستخدمها معظم دول الاتحاد الأوروبي؟",
+        "a": "اليورو"
+      },
+      {
+        "points": 300,
+        "q": "كم عدد أضلاع الشكل الهندسي الذي يُسمى المُسدّس؟",
+        "a": "6 أضلاع"
+      },
+      {
+        "points": 300,
+        "q": "ما هي أكبر مكتبة في العالم من حيث عدد المواد المحفوظة؟",
+        "a": "مكتبة الكونغرس الأمريكية"
+      },
+      {
+        "points": 300,
+        "q": "كم يساوي الرقم الروماني XL بالأرقام العادية؟",
+        "a": "40"
+      },
+      {
+        "points": 500,
+        "q": "في أي مدينة تُسلّم جائزة نوبل للسلام سنوياً (عكس بقية جوائز نوبل في ستوكهولم)؟",
+        "a": "أوسلو (عاصمة النرويج)"
+      },
+      {
+        "points": 500,
+        "q": "كم عدد المفاتيح القياسية في البيانو الكامل؟",
+        "a": "88 مفتاحاً"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم الرسام الهولندي الشهير الذي رسم لوحة ليلة النجوم (The Starry Night)؟",
+        "a": "فينسنت فان جوخ"
+      },
+      {
+        "points": 500,
+        "q": "كم يبلغ مجموع الزوايا الداخلية للشكل الخماسي بالدرجات؟",
+        "a": "540 درجة"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم أول امرأة تفوز بجائزة نوبل، والوحيدة التي فازت بها في مجالين علميين مختلفين؟",
+        "a": "ماري كوري (الفيزياء والكيمياء)"
+      },
+      {
+        "points": 500,
+        "q": "ما هو أصلب معدن طبيعي معروف على مقياس موس للصلابة (درجة 10)؟",
+        "a": "الألماس"
+      }
+    ]
+  },
+  {
+    "id": "anime",
+    "name": "أنمي وكرتون",
+    "icon": "🎌",
+    "accent": "bg-fuchsia-100 text-fuchsia-700",
+    "questions": [
+      {
+        "points": 100,
+        "q": "ما الاسم الحقيقي للمحقق الصغير كونان في أنمي المحقق كونان؟",
+        "a": "سينشي كودو"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم بطل أنمي ون بيس الذي يرتدي قبعة القش؟",
+        "a": "مونكي دي لوفي"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم القط والفأر الأشهر في عالم الرسوم المتحركة؟",
+        "a": "توم وجيري"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم البطل الرئيسي في أنمي دراغون بول؟",
+        "a": "غوكو (سون غوكو)"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم الإسفنجة الصفراء التي تعيش في قاع الهامور؟",
+        "a": "سبونج بوب"
+      },
+      {
+        "points": 100,
+        "q": "ما اسم المحقق الكسول والد ران موري في أنمي المحقق كونان؟",
+        "a": "كوغورو موري (توقو موري)"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم القرية التي ينتمي إليها ناروتو أوزوماكي؟",
+        "a": "قرية الورق المخفية (كونوها)"
+      },
+      {
+        "points": 300,
+        "q": "ما الاسم الياباني الأصلي لبطل مسلسل كابتن ماجد؟",
+        "a": "تسوباسا أوزورا"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم السيّاف ذو الشعر الأخضر في طاقم قبعة القش بأنمي ون بيس؟",
+        "a": "رورونوا زورو"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم البطل الرئيسي في أنمي هجوم العمالقة (Attack on Titan)؟",
+        "a": "إيرين ييغر"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم البطل الصغير في أنمي القناص (Hunter x Hunter) الذي يبحث عن والده؟",
+        "a": "غون فريكس"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم القائد القوي قصير القامة في فيلق الاستطلاع بأنمي هجوم العمالقة؟",
+        "a": "ليفاي أكرمان"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم الاستوديو الياباني الشهير الذي أنتج فيلم المخطوفة (Spirited Away)؟",
+        "a": "استوديو غيبلي (Studio Ghibli)"
+      },
+      {
+        "points": 500,
+        "q": "من هو مؤلف مانجا ون بيس (One Piece)؟",
+        "a": "إييتشيرو أودا (Eiichiro Oda)"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم المنظمة الشريرة ذات الرداء الأسود التي قلّصت حجم سينشي كودو؟",
+        "a": "المنظمة السوداء"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم السفينة الأولى لطاقم قبعة القش قبل الحصول على سفينة ثاوزند ساني؟",
+        "a": "غوينغ ميري (Going Merry)"
+      },
+      {
+        "points": 500,
+        "q": "من هو مؤلف مانجا ناروتو (Naruto)؟",
+        "a": "ماساشي كيشيموتو"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم العقار السام الذي أُجبر سينشي كودو على تناوله في الحلقة الأولى من المحقق كونان؟",
+        "a": "APTX 4869"
+      }
+    ]
+  },
+  {
+    "id": "brands",
+    "name": "شركات وماركات",
+    "icon": "🏷️",
+    "accent": "bg-stone-200 text-stone-800",
+    "questions": [
+      {
+        "points": 100,
+        "q": "ما الشركة العالمية للمشروبات التي يتميز شعارها باللون الأحمر والخط الأبيض المائل؟",
+        "a": "كوكاكولا (Coca-Cola)"
+      },
+      {
+        "points": 100,
+        "q": "ما سلسلة الوجبات السريعة السعودية الأشهر التي تشتهر بالبروستد وشعارها دجاجة حمراء؟",
+        "a": "البيك (AlBaik)"
+      },
+      {
+        "points": 100,
+        "q": "ما شركة الملابس الرياضية التي يحمل شعارها علامة الصح (Swoosh)؟",
+        "a": "نايكي (Nike)"
+      },
+      {
+        "points": 100,
+        "q": "ما سلسلة المقاهي العالمية التي يحمل شعارها حورية بحر باللون الأخضر؟",
+        "a": "ستاربكس (Starbucks)"
+      },
+      {
+        "points": 100,
+        "q": "ما شركة التجارة الإلكترونية العملاقة التي أسسها جيف بيزوس ويحمل شعارها سهماً من A إلى Z؟",
+        "a": "أمازون (Amazon)"
+      },
+      {
+        "points": 100,
+        "q": "ما شركة الأثاث السويدية الشهيرة باللونين الأزرق والأصفر؟",
+        "a": "إيكيا (IKEA)"
+      },
+      {
+        "points": 300,
+        "q": "ما الدولة التي تأسست فيها شركة الإلكترونيات العملاقة سامسونج (Samsung)؟",
+        "a": "كوريا الجنوبية"
+      },
+      {
+        "points": 300,
+        "q": "ما شركة الملابس الرياضية الألمانية التي أسسها أدولف داسلر وتشتهر بالخطوط الثلاثة؟",
+        "a": "أديداس (Adidas)"
+      },
+      {
+        "points": 300,
+        "q": "ما أكبر شركة طاقة ونفط في العالم ويقع مقرها الرئيسي في الظهران بالسعودية؟",
+        "a": "أرامكو السعودية"
+      },
+      {
+        "points": 300,
+        "q": "ما الشركة العالمية للساعات الفاخرة التي يحمل شعارها تاجاً ذا 5 رؤوس؟",
+        "a": "رولكس (Rolex)"
+      },
+      {
+        "points": 300,
+        "q": "ما الدولة التي نشأت فيها شركة الألعاب المكعّبة الشهيرة ليغو (LEGO)؟",
+        "a": "الدنمارك"
+      },
+      {
+        "points": 300,
+        "q": "ما الشركة المالكة لتطبيقات فيسبوك وإنستغرام وواتساب؟",
+        "a": "ميتا (Meta)"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم المؤسس المشارك لشركة أبل الذي صمم أول حاسوبَي Apple I وApple II إلى جانب ستيف جوبز؟",
+        "a": "ستيف وزنياك"
+      },
+      {
+        "points": 500,
+        "q": "في أي دولة تأسست شركة مشروبات الطاقة ريد بول (Red Bull)؟",
+        "a": "النمسا (بشراكة تايلاندية)"
+      },
+      {
+        "points": 500,
+        "q": "ماذا كانت تصنع شركة نينتندو اليابانية عند تأسيسها عام 1889 قبل ألعاب الفيديو؟",
+        "a": "أوراق اللعب اليدوية (هانافودا)"
+      },
+      {
+        "points": 500,
+        "q": "ما الدولة التي تنحدر منها شركة الملابس الرياضية الشهيرة بوما (Puma)؟",
+        "a": "ألمانيا"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم الشركة الأم لمحرك البحث جوجل التي أُنشئت عام 2015؟",
+        "a": "ألفابت (Alphabet)"
+      },
+      {
+        "points": 500,
+        "q": "ما معنى اسم شركة سامسونج (Samsung) باللغة الكورية؟",
+        "a": "ثلاث نجوم"
+      }
+    ]
+  },
+  {
+    "id": "other_sports",
+    "name": "رياضات منوعة",
+    "icon": "🏅",
+    "accent": "bg-emerald-100 text-emerald-800",
+    "questions": [
+      {
+        "points": 100,
+        "q": "كم عدد لاعبي كل فريق داخل الملعب في مباراة كرة السلة؟",
+        "a": "5 لاعبين"
+      },
+      {
+        "points": 100,
+        "q": "كم عدد الحلقات المتشابكة في شعار الألعاب الأولمبية؟",
+        "a": "5 حلقات"
+      },
+      {
+        "points": 100,
+        "q": "كل كم سنة تُقام دورة الألعاب الأولمبية الصيفية؟",
+        "a": "كل 4 سنوات"
+      },
+      {
+        "points": 100,
+        "q": "ما الأداة التي يستخدمها لاعب التنس لضرب الكرة؟",
+        "a": "المضرب"
+      },
+      {
+        "points": 100,
+        "q": "كم عدد لاعبي كل فريق داخل الملعب في مباراة كرة الطائرة؟",
+        "a": "6 لاعبين"
+      },
+      {
+        "points": 100,
+        "q": "ما الرياضة التي تُلعب على طاولة بجيوب وكرات مرقّمة وعصا طويلة؟",
+        "a": "البلياردو (أو السنوكر)"
+      },
+      {
+        "points": 300,
+        "q": "من هو أسطورة الملاكمة العالمي صاحب عبارة أحوم كالفراشة وألسع كالنحلة؟",
+        "a": "محمد علي كلاي"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم بطولة التنس الكبرى الأشهر التي تُقام سنوياً في لندن على الملاعب العشبية؟",
+        "a": "بطولة ويمبلدون"
+      },
+      {
+        "points": 300,
+        "q": "من هو أسطورة كرة السلة الأمريكي الذي ارتدى الرقم 23 مع فريق شيكاغو بولز؟",
+        "a": "مايكل جوردان"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم السباق الصحراوي العالمي الأشهر الذي تستضيفه السعودية منذ عام 2020؟",
+        "a": "رالي داكار"
+      },
+      {
+        "points": 300,
+        "q": "كم عدد بطولات التنس الأربع الكبرى المعروفة باسم الغراند سلام؟",
+        "a": "4 بطولات (أستراليا، رولان غاروس، ويمبلدون، أمريكا)"
+      },
+      {
+        "points": 300,
+        "q": "ما الرياضة القتالية اليابانية التي تعني حرفياً اليد الفارغة؟",
+        "a": "الكاراتيه"
+      },
+      {
+        "points": 500,
+        "q": "كم عدد النقاط اللازمة للفوز بشوط عادي في كرة الطائرة (عدا الشوط الخامس)؟",
+        "a": "25 نقطة (بفارق نقطتين على الأقل)"
+      },
+      {
+        "points": 500,
+        "q": "من هو العداء الجامايكي صاحب الرقم القياسي العالمي في سباق 100 متر (9.58 ثانية)؟",
+        "a": "يوسين بولت"
+      },
+      {
+        "points": 500,
+        "q": "كم تبلغ المسافة الرسمية لسباق الماراثون بالكيلومترات تقريباً؟",
+        "a": "42.195 كيلومتراً"
+      },
+      {
+        "points": 500,
+        "q": "من هو السباح الأمريكي الأكثر تتويجاً بالميداليات في تاريخ الألعاب الأولمبية (28 ميدالية)؟",
+        "a": "مايكل فيلبس"
+      },
+      {
+        "points": 500,
+        "q": "كم عدد الحفر القياسية في جولة غولف كاملة؟",
+        "a": "18 حفرة"
+      },
+      {
+        "points": 500,
+        "q": "كم عدد ألقاب بطولة العالم للفورمولا 1 التي حققها كل من مايكل شوماخر ولويس هاميلتون (الرقم القياسي)؟",
+        "a": "7 ألقاب"
+      }
+    ]
+  },
+  {
+    "id": "landmarks",
+    "name": "معالم عالمية",
+    "icon": "🗼",
+    "accent": "bg-sky-100 text-sky-800",
+    "questions": [
+      {
+        "points": 100,
+        "q": "في أي مدينة أوروبية يقع برج إيفل الشهير؟",
+        "a": "باريس (فرنسا)"
+      },
+      {
+        "points": 100,
+        "q": "ما هو أطول برج ومبنى في العالم ويقع في مدينة دبي؟",
+        "a": "برج خليفة"
+      },
+      {
+        "points": 100,
+        "q": "في أي دولة يقع تمثال الحرية الشهير؟",
+        "a": "الولايات المتحدة الأمريكية (نيويورك)"
+      },
+      {
+        "points": 100,
+        "q": "في أي دولة يقع سور الصين العظيم؟",
+        "a": "الصين"
+      },
+      {
+        "points": 100,
+        "q": "في أي مدينة بريطانية تقع ساعة بيغ بن الشهيرة؟",
+        "a": "لندن"
+      },
+      {
+        "points": 100,
+        "q": "في أي دولة تقع أهرامات الجيزة الشهيرة؟",
+        "a": "مصر"
+      },
+      {
+        "points": 300,
+        "q": "في أي دولة يقع معلم تاج محل الشهير؟",
+        "a": "الهند (في مدينة أغرا)"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم المدرّج الروماني الأثري الشهير في وسط مدينة روما؟",
+        "a": "الكولوسيوم"
+      },
+      {
+        "points": 300,
+        "q": "في أي مدينة إيطالية يقع البرج المائل الأشهر في العالم؟",
+        "a": "مدينة بيزا (برج بيزا المائل)"
+      },
+      {
+        "points": 300,
+        "q": "في أي مدينة أسترالية تقع دار الأوبرا الشهيرة بتصميمها الشبيه بالأشرعة؟",
+        "a": "سيدني"
+      },
+      {
+        "points": 300,
+        "q": "في أي مدينة عربية يقع المسجد الحرام والكعبة المشرفة؟",
+        "a": "مكة المكرمة"
+      },
+      {
+        "points": 300,
+        "q": "ما اسم الجسر المعلّق الأحمر الشهير في مدينة سان فرانسيسكو الأمريكية؟",
+        "a": "جسر البوابة الذهبية (Golden Gate Bridge)"
+      },
+      {
+        "points": 500,
+        "q": "في أي دولة بأمريكا الجنوبية تقع مدينة ماتشو بيتشو الأثرية؟",
+        "a": "بيرو"
+      },
+      {
+        "points": 500,
+        "q": "في أي دولة يقع معبد أنغكور وات الأثري الذي يُعد أكبر صرح ديني في العالم؟",
+        "a": "كمبوديا"
+      },
+      {
+        "points": 500,
+        "q": "في أي مدينة إسبانية تقع كنيسة ساغرادا فاميليا الشهيرة التي صممها أنطوني غاودي؟",
+        "a": "برشلونة"
+      },
+      {
+        "points": 500,
+        "q": "في أي دولة تقع قلعة الحمراء الأندلسية التاريخية وفي أي مدينة؟",
+        "a": "إسبانيا (في مدينة غرناطة)"
+      },
+      {
+        "points": 500,
+        "q": "ما اسم الصرح الصخري الدائري القديم في جنوب إنجلترا المكوّن من أحجار عملاقة؟",
+        "a": "ستونهنج (Stonehenge)"
+      },
+      {
+        "points": 500,
+        "q": "في أي دولة تقع مدينة تشيتشن إيتزا الأثرية التابعة لحضارة المايا؟",
+        "a": "المكسيك"
+      }
+    ]
+  }
+];
+
+    const LIFELINES_META = [
+      { key: 'doubleAnswer', label: 'جوابين', icon: '✌️', role: 'picker', desc: 'محاولتان للإجابة على سؤالك' },
+      { key: 'rest', label: 'استريح', icon: '✋', role: 'both', desc: 'منع السرقة في دورك أو إراحة لاعب خصم' },
+      { key: 'trap', label: 'الفخ', icon: '💣', role: 'opponent', desc: 'خصم نقاط السؤال من الخصم إذا أخطأ' },
+      { key: 'hole', label: 'الحفرة', icon: '🕳️', role: 'picker', desc: 'تكسب النقاط وتخصمها من الخصم عند الصح' }
+    ];
+
+    // ===================== AUDIO ENGINE (Web Audio API) =====================
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function ensureAudio() {
+      if (!soundEnabled) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration = 0.12, type = 'sine', volume = 0.08, delay = 0) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    const sfx = {
+      click() { playTone(520, 0.07, 'sine', 0.06); },
+      select() { playTone(640, 0.08, 'triangle', 0.07); },
+      deselect() { playTone(380, 0.07, 'triangle', 0.05); },
+      lifeline() {
+        playTone(523, 0.09, 'triangle', 0.08, 0);
+        playTone(659, 0.11, 'triangle', 0.08, 0.08);
+        playTone(784, 0.14, 'triangle', 0.08, 0.16);
+      },
+      tick() { playTone(880, 0.04, 'square', 0.03); },
+      switchPhase() {
+        playTone(440, 0.15, 'sawtooth', 0.06, 0);
+        playTone(349, 0.22, 'sawtooth', 0.06, 0.16);
+      },
+      timeUp() {
+        playTone(320, 0.18, 'sawtooth', 0.07, 0);
+        playTone(240, 0.3, 'sawtooth', 0.07, 0.2);
+      },
+      reveal() {
+        playTone(440, 0.1, 'sine', 0.07, 0);
+        playTone(554, 0.12, 'sine', 0.07, 0.08);
+        playTone(659, 0.18, 'sine', 0.08, 0.16);
+      },
+      score() {
+        playTone(587, 0.1, 'triangle', 0.09, 0);
+        playTone(880, 0.2, 'triangle', 0.09, 0.1);
+      },
+      win() {
+        [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.1, i * 0.12));
+      }
+    };
+
+    // ===================== GAME STATE =====================
+    const MAX_LIFELINES = 3;
+
+    const state = {
+      screen: 'setup', // 'setup' | 'board' | 'winner'
+      selectedCategoryIds: [],
+      teams: [
+        {
+          name: 'الفريق الأول',
+          score: 0,
+          selectedLifelines: ['doubleAnswer', 'rest', 'hole'],
+          lifelines: { doubleAnswer: true, rest: true, trap: false, hole: true }
+        },
+        {
+          name: 'الفريق الثاني',
+          score: 0,
+          selectedLifelines: ['doubleAnswer', 'rest', 'hole'],
+          lifelines: { doubleAnswer: true, rest: true, trap: false, hole: true }
+        }
+      ],
+      currentTurn: 0, // 0 or 1
+      boardCategories: [], // 6 selected categories with question state
+      activeQuestion: null, // { catIndex, qIndex, phase, timeLeft, maxTime, paused, effects: {...} }
+      timerInterval: null
+    };
+
+    // ===================== DOM REFERENCES =====================
+    const els = {
+      setupScreen: document.getElementById('setup-screen'),
+      gameScreen: document.getElementById('game-screen'),
+      winnerScreen: document.getElementById('winner-screen'),
+      categoriesGrid: document.getElementById('categories-grid'),
+      selectedCounter: document.getElementById('selected-counter'),
+      randomPickBtn: document.getElementById('random-pick-btn'),
+      clearPickBtn: document.getElementById('clear-pick-btn'),
+      resetHistoryBtn: document.getElementById('reset-history-btn'),
+      resetHistoryLabel: document.getElementById('reset-history-label'),
+      team1Input: document.getElementById('team1-input'),
+      team2Input: document.getElementById('team2-input'),
+      team1SetupLifelines: document.getElementById('team1-setup-lifelines'),
+      team2SetupLifelines: document.getElementById('team2-setup-lifelines'),
+      team1LlCount: document.getElementById('team1-ll-count'),
+      team2LlCount: document.getElementById('team2-ll-count'),
+      startGameBtn: document.getElementById('start-game-btn'),
+      startBtnHint: document.getElementById('start-btn-hint'),
+
+      turnBanner: document.getElementById('turn-banner'),
+      turnDot: document.getElementById('turn-dot'),
+      turnTeamName: document.getElementById('turn-team-name'),
+      switchTurnBtn: document.getElementById('switch-turn-btn'),
+      boardProgressText: document.getElementById('board-progress-text'),
+      team1ScoreCard: document.getElementById('team1-score-card'),
+      team2ScoreCard: document.getElementById('team2-score-card'),
+      team1BoardName: document.getElementById('team1-board-name'),
+      team2BoardName: document.getElementById('team2-board-name'),
+      team1Score: document.getElementById('team1-score'),
+      team2Score: document.getElementById('team2-score'),
+      team1BoardLifelines: document.getElementById('team1-board-lifelines'),
+      team2BoardLifelines: document.getElementById('team2-board-lifelines'),
+      boardGrid: document.getElementById('board-grid'),
+
+      qModal: document.getElementById('question-modal'),
+      qModalIcon: document.getElementById('q-modal-icon'),
+      qModalCategory: document.getElementById('q-modal-category'),
+      qModalPicker: document.getElementById('q-modal-picker'),
+      qModalPoints: document.getElementById('q-modal-points'),
+      qCloseCancelBtn: document.getElementById('q-close-cancel-btn'),
+      qTimerSection: document.getElementById('q-timer-section'),
+      qPhaseBadge: document.getElementById('q-phase-badge'),
+      qPhaseText: document.getElementById('q-phase-text'),
+      qTimerDisplay: document.getElementById('q-timer-display'),
+      qTimerBar: document.getElementById('q-timer-bar'),
+      timerToggleBtn: document.getElementById('timer-toggle-btn'),
+      qActiveEffects: document.getElementById('q-active-effects'),
+      qVisualContainer: document.getElementById('q-visual-container'),
+      qModalText: document.getElementById('q-modal-text'),
+      qLifelinesPanel: document.getElementById('q-lifelines-panel'),
+      qLlTeam1Label: document.getElementById('q-ll-team1-label'),
+      qLlTeam2Label: document.getElementById('q-ll-team2-label'),
+      qLlTeam1Btns: document.getElementById('q-ll-team1-btns'),
+      qLlTeam2Btns: document.getElementById('q-ll-team2-btns'),
+      qPreRevealActions: document.getElementById('q-pre-reveal-actions'),
+      passToStealBtn: document.getElementById('pass-to-steal-btn'),
+      passToStealLabel: document.getElementById('pass-to-steal-label'),
+      revealAnswerBtn: document.getElementById('reveal-answer-btn'),
+      qAnswerSection: document.getElementById('q-answer-section'),
+      qModalAnswer: document.getElementById('q-modal-answer'),
+      awardTeam1Btn: document.getElementById('award-team1-btn'),
+      awardTeam2Btn: document.getElementById('award-team2-btn'),
+      awardNoneBtn: document.getElementById('award-none-btn'),
+      awardTeam1Name: document.getElementById('award-team1-name'),
+      awardTeam2Name: document.getElementById('award-team2-name'),
+      awardTeam1Delta: document.getElementById('award-team1-delta'),
+      awardTeam2Delta: document.getElementById('award-team2-delta'),
+      awardNoneDelta: document.getElementById('award-none-delta'),
+
+      winnerSubtitle: document.getElementById('winner-subtitle'),
+      winnerTitle: document.getElementById('winner-title'),
+      finalT1Box: document.getElementById('final-t1-box'),
+      finalT2Box: document.getElementById('final-t2-box'),
+      finalT1Name: document.getElementById('final-t1-name'),
+      finalT2Name: document.getElementById('final-t2-name'),
+      finalT1Score: document.getElementById('final-t1-score'),
+      finalT2Score: document.getElementById('final-t2-score'),
+      playAgainSetupBtn: document.getElementById('play-again-setup-btn'),
+      replaySameBtn: document.getElementById('replay-same-btn'),
+
+      rulesModal: document.getElementById('rules-modal'),
+      confirmModal: document.getElementById('confirm-modal'),
+      toastContainer: document.getElementById('toast-container')
+    };
+
+
+    // ===================== NON-REPEATING QUESTION HISTORY =====================
+    const USED_QS_STORAGE_KEY = 'diwaniya_used_questions_v1';
+    let usedQuestionKeys = new Set();
+
+    function loadUsedQuestions() {
+      try {
+        const raw = localStorage.getItem(USED_QS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) usedQuestionKeys = new Set(parsed);
+        }
+      } catch (e) {}
+      updateResetHistoryUI();
+    }
+
+    function saveUsedQuestions() {
+      try {
+        localStorage.setItem(USED_QS_STORAGE_KEY, JSON.stringify([...usedQuestionKeys]));
+      } catch (e) {}
+      updateResetHistoryUI();
+    }
+
+    function updateResetHistoryUI() {
+      if (!els.resetHistoryBtn) return;
+      if (usedQuestionKeys.size > 0) {
+        els.resetHistoryBtn.classList.remove('hidden');
+        els.resetHistoryLabel.textContent = `تصفير السجل (${usedQuestionKeys.size})`;
+      } else {
+        els.resetHistoryBtn.classList.add('hidden');
+      }
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function pickQuestionsForCategory(srcCat) {
+      const tiers = [100, 300, 500];
+      const chosen = [];
+
+      tiers.forEach(pts => {
+        const tierAll = srcCat.questions
+          .map((qObj, origIdx) => ({ ...qObj, qKey: `${srcCat.id}::${origIdx}` }))
+          .filter(qObj => qObj.points === pts);
+
+        let unused = tierAll.filter(qObj => !usedQuestionKeys.has(qObj.qKey));
+
+        // If fewer than 2 unused remain in this difficulty tier, reset this tier's history cleanly
+        if (unused.length < 2) {
+          tierAll.forEach(qObj => usedQuestionKeys.delete(qObj.qKey));
+          unused = tierAll;
+        }
+
+        const picked = shuffleArray(unused).slice(0, 2);
+        chosen.push(...picked);
+      });
+
+      return chosen.map((qObj, idx) => ({
+        ...qObj,
+        index: idx,
+        answered: false,
+        winner: null
+      }));
+    }
+
+    // ===================== VISUAL RENDERERS (FLAGS & D3 WORLD MAP) =====================
+    let worldAtlasPromise = null;
+    let worldCountriesFeatures = null;
+
+    function loadWorldAtlas() {
+      if (worldCountriesFeatures) return Promise.resolve(worldCountriesFeatures);
+      if (!worldAtlasPromise) {
+        worldAtlasPromise = fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json')
+          .then(res => {
+            if (!res.ok) throw new Error('Map load failed');
+            return res.json();
+          })
+          .then(topology => {
+            if (window.topojson && topology && topology.objects && topology.objects.countries) {
+              worldCountriesFeatures = window.topojson.feature(topology, topology.objects.countries).features
+                .filter(f => String(f.id).padStart(3, '0') !== '010'); // exclude Antarctica for cleaner framing
+              return worldCountriesFeatures;
+            }
+            throw new Error('TopoJSON unavailable');
+          })
+          .catch(err => {
+            worldAtlasPromise = null;
+            throw err;
+          });
+      }
+      return worldAtlasPromise;
+    }
+
+    function flagEmojiFromCode(code) {
+      if (!code || code.length !== 2) return '🏳️';
+      return code.toUpperCase().replace(/./g, ch => String.fromCodePoint(127397 + ch.charCodeAt(0)));
+    }
+
+    function renderFlagVisual(flagCode) {
+      const url = `https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.0.0/flags/4x3/${flagCode}.svg`;
+      const fallbackEmoji = flagEmojiFromCode(flagCode);
+      els.qVisualContainer.innerHTML = `
+        <div class="relative rounded-2xl overflow-hidden border-2 border-slate-200 shadow-md bg-white p-2">
+          <img
+            src="${url}"
+            alt="علم دولة"
+            class="w-56 sm:w-64 h-40 sm:h-48 object-contain rounded-xl block"
+          />
+          <div class="hidden w-56 sm:w-64 h-40 sm:h-48 items-center justify-center text-7xl bg-slate-50 rounded-xl">${fallbackEmoji}</div>
+        </div>
+      `;
+      const img = els.qVisualContainer.querySelector('img');
+      if (img) {
+        img.addEventListener('error', () => {
+          img.classList.add('hidden');
+          const fb = img.nextElementSibling;
+          if (fb) {
+            fb.classList.remove('hidden');
+            fb.classList.add('flex');
+          }
+        });
+      }
+      els.qVisualContainer.classList.remove('hidden');
+    }
+
+    function renderMapVisual(countryId, zoomed = true) {
+      const targetId = String(countryId).padStart(3, '0');
+      els.qVisualContainer.classList.remove('hidden');
+      els.qVisualContainer.innerHTML = `
+        <div class="w-full max-w-xl rounded-2xl overflow-hidden border-2 border-sky-200 bg-sky-50 shadow-sm relative">
+          <div id="map-canvas-wrap" class="w-full h-56 sm:h-64 flex items-center justify-center text-sky-700 text-sm font-bold">
+            جاري تحميل الخريطة...
+          </div>
+          <button
+            id="toggle-map-zoom-btn"
+            type="button"
+            class="absolute bottom-2.5 left-2.5 px-3 py-1.5 rounded-xl bg-white/95 hover:bg-white text-slate-700 border border-slate-200 shadow-sm text-xs font-bold transition"
+          >
+            ${zoomed ? '🌍 عرض خريطة العالم' : '🔍 تقريب على المنطقة'}
+          </button>
+        </div>
+      `;
+
+      loadWorldAtlas()
+        .then(features => {
+          const aq = state.activeQuestion;
+          if (!aq) return;
+          const wrap = document.getElementById('map-canvas-wrap');
+          if (!wrap || !window.d3) return;
+
+          const width = 640;
+          const height = 340;
+          const targetFeature = features.find(f => String(f.id).padStart(3, '0') === targetId);
+
+          const projection = window.d3.geoNaturalEarth1();
+          const worldCollection = { type: 'FeatureCollection', features };
+
+          if (zoomed && targetFeature) {
+            // Fit the target country nicely with generous regional context around it
+            projection.fitExtent([[180, 75], [width - 180, height - 75]], targetFeature);
+            // Clamp zoom so tiny or huge countries still show clear surrounding context
+            const minScale = 135;
+            const maxScale = 460;
+            const currentScale = projection.scale();
+            if (currentScale > maxScale || currentScale < minScale) {
+              const clamped = Math.max(minScale, Math.min(maxScale, currentScale));
+              const center = window.d3.geoCentroid(targetFeature);
+              projection.scale(clamped).center(center).translate([width / 2, height / 2]);
+            }
+          } else {
+            projection.fitExtent([[12, 12], [width - 12, height - 12]], worldCollection);
+          }
+
+          const pathGen = window.d3.geoPath().projection(projection);
+          wrap.innerHTML = '';
+
+          const svg = window.d3.select(wrap)
+            .append('svg')
+            .attr('viewBox', `0 0 ${width} ${height}`)
+            .attr('class', 'w-full h-full block');
+
+          // Ocean backdrop
+          svg.append('rect')
+            .attr('width', width)
+            .attr('height', height)
+            .attr('fill', '#e0f2fe');
+
+          // All countries
+          svg.append('g')
+            .selectAll('path')
+            .data(features)
+            .enter()
+            .append('path')
+            .attr('d', pathGen)
+            .attr('fill', d => String(d.id).padStart(3, '0') === targetId ? '#e11d48' : '#e2e8f0')
+            .attr('stroke', d => String(d.id).padStart(3, '0') === targetId ? '#881337' : '#ffffff')
+            .attr('stroke-width', d => String(d.id).padStart(3, '0') === targetId ? 1.8 : 0.7)
+            .attr('class', d => String(d.id).padStart(3, '0') === targetId ? 'map-target-country' : '');
+
+          // Optional pinpoint marker ring for quick eye guidance in full-world view
+          if (targetFeature) {
+            const centroid = pathGen.centroid(targetFeature);
+            if (centroid && Number.isFinite(centroid[0]) && Number.isFinite(centroid[1])) {
+              svg.append('circle')
+                .attr('cx', centroid[0])
+                .attr('cy', centroid[1])
+                .attr('r', zoomed ? 16 : 11)
+                .attr('fill', 'none')
+                .attr('stroke', '#e11d48')
+                .attr('stroke-width', 2)
+                .attr('stroke-dasharray', '4 3')
+                .attr('opacity', 0.8);
+            }
+          }
+
+          const toggleBtn = document.getElementById('toggle-map-zoom-btn');
+          if (toggleBtn) {
+            toggleBtn.addEventListener('click', () => {
+              sfx.click();
+              aq.mapZoomed = !zoomed;
+              renderMapVisual(countryId, aq.mapZoomed);
+            });
+          }
+        })
+        .catch(() => {
+          const wrap = document.getElementById('map-canvas-wrap');
+          if (wrap) {
+            wrap.innerHTML = '<div class="p-4 text-center text-rose-600 text-xs font-bold">تعذّر تحميل بيانات الخريطة. تأكد من الاتصال بالإنترنت.</div>';
+          }
+        });
+    }
+
+    // ===================== HELPERS =====================
+    function showToast(message, type = 'info') {
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-900 text-white',
+        success: 'bg-emerald-600 text-white',
+        warning: 'bg-amber-500 text-white',
+        error: 'bg-rose-600 text-white'
+      };
+      toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-2xl shadow-lg text-sm font-bold text-center animate-fade-up pointer-events-auto`;
+      toast.textContent = message;
+      els.toastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 2600);
+    }
+
+    function formatTime(seconds) {
+      const s = Math.max(0, seconds);
+      const mins = Math.floor(s / 60);
+      const secs = s % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function updateSoundButtons() {
+      const iconName = soundEnabled ? 'volume-2' : 'volume-x';
+      ['setup-sound-btn', 'game-sound-btn'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) {
+          btn.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4"></i>`;
+        }
+      });
+      refreshIcons();
+    }
+
+    // ===================== SETUP SCREEN RENDERING =====================
+    function renderSetupLifelineBadges() {
+      const renderTeamPills = (teamIdx, container, countEl) => {
+        const chosen = state.teams[teamIdx].selectedLifelines;
+        const isT1 = teamIdx === 0;
+        const selectedCls = isT1
+          ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
+          : 'bg-indigo-600 border-indigo-600 text-white shadow-sm';
+        const unselectedCls = isT1
+          ? 'bg-white border-emerald-200 text-slate-600 hover:border-emerald-400 hover:bg-emerald-50/60'
+          : 'bg-white border-indigo-200 text-slate-600 hover:border-indigo-400 hover:bg-indigo-50/60';
+
+        container.innerHTML = LIFELINES_META.map(l => {
+          const active = chosen.includes(l.key);
+          return `
+            <button
+              type="button"
+              data-toggle-ll="${teamIdx},${l.key}"
+              title="${l.desc}"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 text-xs font-bold transition ${active ? selectedCls : unselectedCls}"
+            >
+              <span>${l.icon}</span>
+              <span>${l.label}</span>
+              ${active ? '<span class="text-[11px] font-black">✓</span>' : ''}
+            </button>
+          `;
+        }).join('');
+
+        countEl.textContent = `${chosen.length} / ${MAX_LIFELINES}`;
+        if (chosen.length === MAX_LIFELINES) {
+          countEl.className = `text-xs font-extrabold px-2 py-0.5 rounded-full ${isT1 ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'}`;
+        } else {
+          countEl.className = 'text-xs font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+        }
+      };
+
+      renderTeamPills(0, els.team1SetupLifelines, els.team1LlCount);
+      renderTeamPills(1, els.team2SetupLifelines, els.team2LlCount);
+      updateStartButtonState();
+    }
+
+    function toggleTeamLifeline(teamIdx, key) {
+      const chosen = state.teams[teamIdx].selectedLifelines;
+      const idx = chosen.indexOf(key);
+      if (idx > -1) {
+        chosen.splice(idx, 1);
+        sfx.deselect();
+      } else {
+        if (chosen.length >= MAX_LIFELINES) {
+          showToast(`الحد الأقصى ${MAX_LIFELINES} مساعدات لكل فريق! ألغِ واحدة لاختيار غيرها.`, 'warning');
+          sfx.deselect();
+          return;
+        }
+        chosen.push(key);
+        sfx.select();
+      }
+      renderSetupLifelineBadges();
+    }
+
+    function updateStartButtonState() {
+      const catCount = state.selectedCategoryIds.length;
+      const ll1 = state.teams[0].selectedLifelines.length;
+      const ll2 = state.teams[1].selectedLifelines.length;
+      const ready = (catCount === 6 && ll1 === MAX_LIFELINES && ll2 === MAX_LIFELINES);
+
+      if (ready) {
+        els.startGameBtn.className = 'w-full py-4 px-6 rounded-2xl font-extrabold text-lg flex items-center justify-center gap-2 shadow-md transition bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer';
+        els.startBtnHint.textContent = '←';
+      } else {
+        els.startGameBtn.className = 'w-full py-4 px-6 rounded-2xl font-extrabold text-lg flex items-center justify-center gap-2 shadow-sm transition bg-slate-200 text-slate-500 hover:bg-slate-300 cursor-pointer';
+        if (catCount < 6) {
+          els.startBtnHint.textContent = `(متبقي ${6 - catCount} ${6 - catCount === 1 ? 'فئة' : 'فئات'})`;
+        } else {
+          els.startBtnHint.textContent = '(اختر 3 مساعدات لكل فريق)';
+        }
+      }
+    }
+
+    function renderCategoriesGrid() {
+      els.categoriesGrid.innerHTML = CATEGORIES.map(cat => {
+        const isSelected = state.selectedCategoryIds.includes(cat.id);
+        return `
+          <button
+            type="button"
+            data-cat-id="${cat.id}"
+            class="cat-card ${isSelected ? 'selected' : 'bg-white border-slate-200 hover:border-slate-300'} relative text-right p-3.5 rounded-2xl border-2 flex flex-col items-center justify-center gap-2 min-h-[106px] focus:outline-none"
+          >
+            ${isSelected ? `
+              <span class="absolute top-2 left-2 w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-bold">✓</span>
+            ` : ''}
+            <div class="w-11 h-11 rounded-2xl ${cat.accent} flex items-center justify-center text-2xl">
+              ${cat.icon}
+            </div>
+            <span class="font-extrabold text-sm text-slate-800 text-center leading-snug">${cat.name}</span>
+          </button>
+        `;
+      }).join('');
+
+      const count = state.selectedCategoryIds.length;
+      els.selectedCounter.textContent = `${count} / 6`;
+      if (count === 6) {
+        els.selectedCounter.className = 'inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-emerald-100 text-emerald-800 transition';
+      } else {
+        els.selectedCounter.className = 'inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-slate-100 text-slate-700 transition';
+      }
+      updateStartButtonState();
+    }
+
+    function toggleCategory(catId) {
+      const idx = state.selectedCategoryIds.indexOf(catId);
+      if (idx > -1) {
+        state.selectedCategoryIds.splice(idx, 1);
+        sfx.deselect();
+      } else {
+        if (state.selectedCategoryIds.length >= 6) {
+          showToast('لقد اخترت 6 فئات بالفعل! قم بإلغاء فئة أولاً لاختيار غيرها.', 'warning');
+          sfx.deselect();
+          return;
+        }
+        state.selectedCategoryIds.push(catId);
+        sfx.select();
+      }
+      renderCategoriesGrid();
+    }
+
+    function pickRandomSix() {
+      const shuffled = [...CATEGORIES].sort(() => Math.random() - 0.5);
+      state.selectedCategoryIds = shuffled.slice(0, 6).map(c => c.id);
+      sfx.select();
+      renderCategoriesGrid();
+    }
+
+    // ===================== START GAME & BOARD =====================
+    function startGame(reuseSameCategories = false) {
+      if (!reuseSameCategories && state.selectedCategoryIds.length !== 6) {
+        showToast(`اختر 6 فئات أولاً للبدء (اخترت ${state.selectedCategoryIds.length} من 6)`, 'warning');
+        return;
+      }
+      if (state.teams[0].selectedLifelines.length !== MAX_LIFELINES) {
+        showToast(`اختر ${MAX_LIFELINES} مساعدات للفريق الأول قبل البدء`, 'warning');
+        return;
+      }
+      if (state.teams[1].selectedLifelines.length !== MAX_LIFELINES) {
+        showToast(`اختر ${MAX_LIFELINES} مساعدات للفريق الثاني قبل البدء`, 'warning');
+        return;
+      }
+
+      if (!reuseSameCategories) {
+        const t1 = els.team1Input.value.trim() || 'الفريق الأول';
+        const t2 = els.team2Input.value.trim() || 'الفريق الثاني';
+        state.teams[0].name = t1;
+        state.teams[1].name = t2;
+      }
+
+      // Reset scores & initialize ONLY the 3 chosen lifelines for each team
+      state.teams.forEach(t => {
+        t.score = 0;
+        t.lifelines = { doubleAnswer: false, rest: false, trap: false, hole: false };
+        t.selectedLifelines.forEach(k => { t.lifelines[k] = true; });
+      });
+      state.currentTurn = 0;
+
+      // Build 6 categories board with fresh non-repeating questions (2×100, 2×300, 2×500)
+      state.boardCategories = state.selectedCategoryIds.map(id => {
+        const src = CATEGORIES.find(c => c.id === id);
+        return {
+          id: src.id,
+          name: src.name,
+          icon: src.icon,
+          accent: src.accent,
+          questions: pickQuestionsForCategory(src)
+        };
+      });
+
+      state.screen = 'board';
+      els.setupScreen.classList.add('hidden');
+      els.winnerScreen.classList.add('hidden');
+      els.gameScreen.classList.remove('hidden');
+      sfx.reveal();
+      renderBoard();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderBoard() {
+      const t1 = state.teams[0];
+      const t2 = state.teams[1];
+      const activeTeam = state.teams[state.currentTurn];
+
+      // Update Turn Banner
+      els.turnTeamName.textContent = activeTeam.name;
+      if (state.currentTurn === 0) {
+        els.turnBanner.className = 'order-3 sm:order-2 w-full sm:w-auto flex items-center justify-center gap-2.5 px-4 py-2 rounded-2xl border-2 border-emerald-200 bg-emerald-50 text-emerald-900 font-extrabold text-sm sm:text-base transition';
+        els.turnDot.className = 'w-3 h-3 rounded-full bg-emerald-500 animate-pulse';
+        els.team1ScoreCard.className = 'rounded-2xl border-2 border-emerald-400 bg-emerald-50/50 p-3 shadow-sm transition';
+        els.team2ScoreCard.className = 'rounded-2xl border-2 border-slate-200 bg-slate-50/40 p-3 transition';
+      } else {
+        els.turnBanner.className = 'order-3 sm:order-2 w-full sm:w-auto flex items-center justify-center gap-2.5 px-4 py-2 rounded-2xl border-2 border-indigo-200 bg-indigo-50 text-indigo-900 font-extrabold text-sm sm:text-base transition';
+        els.turnDot.className = 'w-3 h-3 rounded-full bg-indigo-500 animate-pulse';
+        els.team1ScoreCard.className = 'rounded-2xl border-2 border-slate-200 bg-slate-50/40 p-3 transition';
+        els.team2ScoreCard.className = 'rounded-2xl border-2 border-indigo-400 bg-indigo-50/50 p-3 shadow-sm transition';
+      }
+
+      // Scores & Names
+      els.team1BoardName.textContent = t1.name;
+      els.team2BoardName.textContent = t2.name;
+      els.team1Score.textContent = t1.score;
+      els.team2Score.textContent = t2.score;
+
+      // Render Board Lifeline Chips (only the 3 selected per team)
+      const renderLLRow = (teamIdx, container) => {
+        const team = state.teams[teamIdx];
+        const colorCls = teamIdx === 0
+          ? 'bg-white border-emerald-200 text-emerald-800'
+          : 'bg-white border-indigo-200 text-indigo-800';
+        const chosenMeta = LIFELINES_META.filter(l => team.selectedLifelines.includes(l.key));
+        container.innerHTML = chosenMeta.map(l => {
+          const avail = team.lifelines[l.key];
+          return `
+            <span title="${l.desc}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-xs font-bold ${avail ? colorCls : 'bg-slate-100 border-slate-200 text-slate-400 line-through opacity-60'}">
+              <span>${l.icon}</span>
+              <span>${l.label}</span>
+            </span>
+          `;
+        }).join('');
+      };
+      renderLLRow(0, els.team1BoardLifelines);
+      renderLLRow(1, els.team2BoardLifelines);
+
+      // Count remaining questions
+      let remaining = 0;
+      state.boardCategories.forEach(c => c.questions.forEach(q => { if (!q.answered) remaining++; }));
+      els.boardProgressText.textContent = `المتبقي: ${remaining} من 36 سؤال`;
+
+      // Render 6 Categories Grid (2x3 tiles per category: 2×100, 2×300, 2×500)
+      els.boardGrid.innerHTML = state.boardCategories.map((cat, catIdx) => {
+        const catRem = cat.questions.filter(q => !q.answered).length;
+        const tilesHtml = cat.questions.map((q, qIdx) => {
+          let tileStyle = '';
+          if (q.answered) {
+            tileStyle = 'bg-slate-100 text-slate-400 border-slate-200';
+          } else if (q.points === 100) {
+            tileStyle = 'bg-emerald-50/90 hover:bg-emerald-100 text-emerald-800 border-emerald-200';
+          } else if (q.points === 300) {
+            tileStyle = 'bg-amber-50/90 hover:bg-amber-100 text-amber-800 border-amber-200';
+          } else {
+            tileStyle = 'bg-rose-50/90 hover:bg-rose-100 text-rose-800 border-rose-200';
+          }
+
+          let badge = '';
+          if (q.answered) {
+            if (q.winner === 0) badge = '<span class="text-[10px] font-bold text-emerald-600">✓ فريق 1</span>';
+            else if (q.winner === 1) badge = '<span class="text-[10px] font-bold text-indigo-600">✓ فريق 2</span>';
+            else badge = '<span class="text-[10px] font-bold text-slate-400">—</span>';
+          }
+
+          return `
+            <button
+              type="button"
+              data-open-q="${catIdx},${qIdx}"
+              ${q.answered ? 'disabled' : ''}
+              class="q-tile ${tileStyle} border-2 rounded-2xl py-3.5 px-2 flex flex-col items-center justify-center gap-0.5 font-black text-xl sm:text-2xl tabular-nums"
+            >
+              <span>${q.points}</span>
+              ${badge}
+            </button>
+          `;
+        }).join('');
+
+        return `
+          <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 flex flex-col">
+            <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-10 h-10 rounded-2xl ${cat.accent} flex items-center justify-center text-xl shrink-0">
+                  ${cat.icon}
+                </div>
+                <h3 class="font-extrabold text-slate-900 text-base truncate">${cat.name}</h3>
+              </div>
+              <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 shrink-0">${catRem}/6</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              ${tilesHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      refreshIcons();
+
+      // Automatically trigger winner screen when all 36 questions are done
+      if (remaining === 0) {
+        setTimeout(() => showWinnerScreen(), 450);
+      }
+    }
+
+    // ===================== QUESTION MODAL & TIMER LOGIC =====================
+    function clearActiveTimer() {
+      if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+    }
+
+    function openQuestion(catIdx, qIdx) {
+      const cat = state.boardCategories[catIdx];
+      const q = cat.questions[qIdx];
+      if (!q || q.answered) return;
+
+      clearActiveTimer();
+      const picker = state.currentTurn;
+      const opponent = 1 - picker;
+
+      state.activeQuestion = {
+        catIdx,
+        qIdx,
+        picker,
+        opponent,
+        points: q.points,
+        phase: 'primary', // 'primary' (60s) | 'steal' (30s) | 'timeup' | 'revealed'
+        timeLeft: 60,
+        maxTime: 60,
+        paused: false,
+        effects: {
+          doubleAnswer: false, // used by picker
+          hole: false,         // used by picker
+          restByPicker: false, // blocks opponent steal!
+          restByOpponent: false, // benches a player from picker
+          trap: false          // used by opponent on picker
+        }
+      };
+
+      // Populate static fields
+      els.qModalIcon.textContent = cat.icon;
+      els.qModalCategory.textContent = cat.name;
+      els.qModalPicker.textContent = `اختيار: ${state.teams[picker].name}`;
+      els.qModalPoints.textContent = `${q.points} نقطة`;
+      els.qModalText.textContent = q.q;
+      els.qModalAnswer.textContent = q.a;
+
+      // Render visual asset for Flags or Maps questions
+      if (q.type === 'flag' && q.flagCode) {
+        renderFlagVisual(q.flagCode);
+      } else if (q.type === 'map' && q.countryId) {
+        state.activeQuestion.mapZoomed = true;
+        renderMapVisual(q.countryId, true);
+      } else {
+        els.qVisualContainer.innerHTML = '';
+        els.qVisualContainer.classList.add('hidden');
+      }
+
+      els.qLlTeam1Label.textContent = `مساعدات ${state.teams[0].name}`;
+      els.qLlTeam2Label.textContent = `مساعدات ${state.teams[1].name}`;
+
+      // Show modal & reset sections
+      els.qAnswerSection.classList.add('hidden');
+      els.qPreRevealActions.classList.remove('hidden');
+      els.qLifelinesPanel.classList.remove('hidden');
+      els.qTimerSection.classList.remove('hidden');
+      els.qModal.classList.remove('hidden');
+
+      sfx.click();
+      renderQuestionState();
+      startTimerInterval();
+    }
+
+    function startTimerInterval() {
+      clearActiveTimer();
+      state.timerInterval = setInterval(() => {
+        const aq = state.activeQuestion;
+        if (!aq || aq.paused || aq.phase === 'revealed' || aq.phase === 'timeup') return;
+
+        aq.timeLeft -= 1;
+
+        if (aq.timeLeft > 0 && aq.timeLeft <= 5) {
+          sfx.tick();
+        }
+
+        if (aq.timeLeft <= 0) {
+          aq.timeLeft = 0;
+          if (aq.phase === 'primary') {
+            if (aq.effects.restByPicker) {
+              // Steal blocked by Rest lifeline -> directly timeup ready to reveal
+              aq.phase = 'timeup';
+              clearActiveTimer();
+              sfx.timeUp();
+              showToast('انتهى الوقت! (تم إلغاء فرصة الفريق الثاني بمساعدة استريح)', 'info');
+            } else {
+              // Automatically move to Phase 2: 30s for second team!
+              aq.phase = 'steal';
+              aq.timeLeft = 30;
+              aq.maxTime = 30;
+              sfx.switchPhase();
+              showToast(`انتهت الدقيقة! الآن فرصة ${state.teams[aq.opponent].name} لمدة 30 ثانية`, 'info');
+            }
+          } else if (aq.phase === 'steal') {
+            aq.phase = 'timeup';
+            clearActiveTimer();
+            sfx.timeUp();
+            showToast('انتهى الوقت! يمكنك الآن إظهار الإجابة', 'warning');
+          }
+        }
+
+        renderQuestionState();
+      }, 1000);
+    }
+
+    function switchToStealPhase() {
+      const aq = state.activeQuestion;
+      if (!aq || aq.phase !== 'primary') return;
+      if (aq.effects.restByPicker) {
+        showToast('مساعدة "استريح" مفعّلة: لا يمكن تحويل السؤال للفريق الثاني!', 'warning');
+        return;
+      }
+      aq.phase = 'steal';
+      aq.timeLeft = 30;
+      aq.maxTime = 30;
+      aq.paused = false;
+      sfx.switchPhase();
+      renderQuestionState();
+      startTimerInterval();
+    }
+
+    function toggleTimerPause() {
+      const aq = state.activeQuestion;
+      if (!aq || aq.phase === 'revealed' || aq.phase === 'timeup') return;
+      aq.paused = !aq.paused;
+      sfx.click();
+      renderQuestionState();
+    }
+
+    function activateLifeline(teamIdx, key) {
+      const aq = state.activeQuestion;
+      if (!aq || aq.phase === 'revealed') return;
+      const team = state.teams[teamIdx];
+      if (!team.lifelines[key]) return;
+
+      const isPicker = (teamIdx === aq.picker);
+
+      if (key === 'doubleAnswer') {
+        if (!isPicker) {
+          showToast('تُستخدم مساعدة "جوابين" فقط في دور فريقك!', 'warning');
+          return;
+        }
+        team.lifelines.doubleAnswer = false;
+        aq.effects.doubleAnswer = true;
+        sfx.lifeline();
+        showToast(`تم تفعيل "جوابين" لـ ${team.name}: يحق لكم إعطاء إجابتين!`, 'success');
+      } else if (key === 'hole') {
+        if (!isPicker) {
+          showToast('تُستخدم مساعدة "الحفرة" فقط في دور فريقك!', 'warning');
+          return;
+        }
+        team.lifelines.hole = false;
+        aq.effects.hole = true;
+        sfx.lifeline();
+        showToast(`تم تفعيل "الحفرة"! إذا أجبتم صح تكسبون +${aq.points} وتُخصم من الخصم!`, 'success');
+      } else if (key === 'trap') {
+        if (isPicker) {
+          showToast('تُستخدم مساعدة "الفخ" في دور الفريق المنافس فقط!', 'warning');
+          return;
+        }
+        team.lifelines.trap = false;
+        aq.effects.trap = true;
+        sfx.lifeline();
+        showToast(`تم نصب "الفخ"! إذا لم يجب ${state.teams[aq.picker].name} صح سيُخصم منه -${aq.points}!`, 'warning');
+      } else if (key === 'rest') {
+        team.lifelines.rest = false;
+        if (isPicker) {
+          aq.effects.restByPicker = true;
+          if (aq.phase === 'steal') {
+            aq.phase = 'timeup';
+            clearActiveTimer();
+          }
+          sfx.lifeline();
+          showToast(`تم تفعيل "استريح"! تم إلغاء فرصة الـ30 ثانية لـ ${state.teams[aq.opponent].name}.`, 'success');
+        } else {
+          aq.effects.restByOpponent = true;
+          sfx.lifeline();
+          showToast(`تم تفعيل "استريح"! يُمنع أحد لاعبي ${state.teams[aq.picker].name} من المشاركة في هذا السؤال.`, 'info');
+        }
+      }
+
+      renderQuestionState();
+      renderBoard();
+    }
+
+    function renderQuestionState() {
+      const aq = state.activeQuestion;
+      if (!aq) return;
+
+      const pickerName = state.teams[aq.picker].name;
+      const oppName = state.teams[aq.opponent].name;
+
+      // Timer display & bar
+      els.qTimerDisplay.textContent = formatTime(aq.timeLeft);
+      const pct = aq.maxTime > 0 ? Math.max(0, (aq.timeLeft / aq.maxTime) * 100) : 0;
+      els.qTimerBar.style.width = `${pct}%`;
+
+      if (aq.timeLeft <= 10 && aq.timeLeft > 0 && aq.phase !== 'revealed' && !aq.paused) {
+        els.qTimerDisplay.classList.add('text-rose-600', 'urgent-pulse');
+        els.qTimerBar.className = 'timer-bar-fill h-full rounded-full bg-rose-500';
+      } else {
+        els.qTimerDisplay.classList.remove('text-rose-600', 'urgent-pulse');
+        if (aq.phase === 'primary') {
+          els.qTimerBar.className = `timer-bar-fill h-full rounded-full ${aq.picker === 0 ? 'bg-emerald-500' : 'bg-indigo-500'}`;
+        } else if (aq.phase === 'steal') {
+          els.qTimerBar.className = `timer-bar-fill h-full rounded-full ${aq.opponent === 0 ? 'bg-emerald-500' : 'bg-indigo-500'}`;
+        } else {
+          els.qTimerBar.className = 'timer-bar-fill h-full rounded-full bg-slate-300';
+        }
+      }
+
+      // Phase badge text & colors
+      if (aq.phase === 'primary') {
+        const cls = aq.picker === 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800';
+        els.qPhaseBadge.className = `inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs sm:text-sm font-bold ${cls}`;
+        els.qPhaseText.textContent = `دور ${pickerName} للإجابة (دقيقة واحدة)`;
+      } else if (aq.phase === 'steal') {
+        const cls = aq.opponent === 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800';
+        els.qPhaseBadge.className = `inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs sm:text-sm font-bold ${cls}`;
+        els.qPhaseText.textContent = `فرصة ${oppName} للإجابة (30 ثانية)`;
+      } else if (aq.phase === 'timeup') {
+        els.qPhaseBadge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-rose-100 text-rose-800';
+        els.qPhaseText.textContent = 'انتهى الوقت! اضغط لإظهار الإجابة';
+      }
+
+      // Pause button
+      if (aq.phase === 'timeup' || aq.phase === 'revealed') {
+        els.timerToggleBtn.classList.add('hidden');
+      } else {
+        els.timerToggleBtn.classList.remove('hidden');
+        els.timerToggleBtn.innerHTML = aq.paused
+          ? `<i data-lucide="play" class="w-3.5 h-3.5"></i><span>متابعة</span>`
+          : `<i data-lucide="pause" class="w-3.5 h-3.5"></i><span>إيقاف مؤقت</span>`;
+      }
+
+      // Active Effects Pills
+      const activePills = [];
+      if (aq.effects.doubleAnswer) {
+        activePills.push(`<span class="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-900 text-xs font-bold">✌️ جوابين: يحق لـ ${pickerName} محاولتان</span>`);
+      }
+      if (aq.effects.hole) {
+        activePills.push(`<span class="px-3 py-1 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold">🕳️ الحفرة مفعّلة: +${aq.points} لـ ${pickerName} و -${aq.points} على ${oppName} عند الصح</span>`);
+      }
+      if (aq.effects.restByPicker) {
+        activePills.push(`<span class="px-3 py-1 rounded-xl bg-sky-100 text-sky-900 text-xs font-bold">✋ استريح: تم إلغاء فرصة ${oppName} في الـ30 ثانية</span>`);
+      }
+      if (aq.effects.restByOpponent) {
+        activePills.push(`<span class="px-3 py-1 rounded-xl bg-purple-100 text-purple-900 text-xs font-bold">✋ استريح من ${oppName}: إراحة لاعب من ${pickerName} في هذا السؤال</span>`);
+      }
+      if (aq.effects.trap) {
+        activePills.push(`<span class="px-3 py-1 rounded-xl bg-rose-100 text-rose-900 text-xs font-bold">💣 الفخ مفعّل: يُخصم -${aq.points} من ${pickerName} إذا لم يجب صح</span>`);
+      }
+
+      if (activePills.length > 0) {
+        els.qActiveEffects.innerHTML = activePills.join('');
+        els.qActiveEffects.classList.remove('hidden');
+      } else {
+        els.qActiveEffects.classList.add('hidden');
+      }
+
+      // Render Lifelines Buttons inside Modal (only the 3 selected per team)
+      const renderModalLL = (teamIdx, container) => {
+        const team = state.teams[teamIdx];
+        const isPicker = (teamIdx === aq.picker);
+        const chosenMeta = LIFELINES_META.filter(l => team.selectedLifelines.includes(l.key));
+        container.innerHTML = chosenMeta.map(l => {
+          const avail = team.lifelines[l.key];
+          const applicable = (l.role === 'both') || (l.role === 'picker' && isPicker) || (l.role === 'opponent' && !isPicker);
+          const disabled = !avail || !applicable;
+          const activeColor = teamIdx === 0
+            ? 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100'
+            : 'bg-indigo-50 border-indigo-300 text-indigo-800 hover:bg-indigo-100';
+          return `
+            <button
+              type="button"
+              data-use-ll="${teamIdx},${l.key}"
+              ${disabled ? 'disabled' : ''}
+              title="${!avail ? 'تم استخدامها سابقاً' : (!applicable ? 'غير متاحة في هذا الدور' : l.desc)}"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition ${disabled ? 'bg-slate-100 border-slate-200 text-slate-400 opacity-55 cursor-not-allowed' : activeColor}"
+            >
+              <span>${l.icon}</span>
+              <span>${l.label}</span>
+            </button>
+          `;
+        }).join('');
+      };
+      renderModalLL(0, els.qLlTeam1Btns);
+      renderModalLL(1, els.qLlTeam2Btns);
+
+      // Pre-reveal buttons visibility
+      if (aq.phase === 'primary' && !aq.effects.restByPicker) {
+        els.passToStealBtn.classList.remove('hidden');
+        els.passToStealLabel.textContent = `لم يجب ${pickerName} — فرصة ${oppName} (30 ث)`;
+      } else {
+        els.passToStealBtn.classList.add('hidden');
+      }
+
+      if (aq.phase === 'timeup') {
+        els.revealAnswerBtn.className = 'w-full py-4 px-5 rounded-2xl font-extrabold text-lg bg-emerald-600 text-white hover:bg-emerald-700 shadow-md transition flex items-center justify-center gap-2';
+      } else {
+        els.revealAnswerBtn.className = 'flex-1 py-3.5 px-5 rounded-2xl font-extrabold text-base bg-slate-900 text-white hover:bg-slate-800 shadow-sm transition flex items-center justify-center gap-2';
+      }
+
+      refreshIcons();
+    }
+
+    function revealAnswer() {
+      const aq = state.activeQuestion;
+      if (!aq) return;
+      clearActiveTimer();
+      aq.phase = 'revealed';
+      sfx.reveal();
+
+      els.qPreRevealActions.classList.add('hidden');
+      els.qLifelinesPanel.classList.add('hidden');
+      els.qTimerSection.classList.add('hidden');
+      els.qAnswerSection.classList.remove('hidden');
+
+      // Compute preview deltas for each button
+      const pts = aq.points;
+      const picker = aq.picker;
+      const opp = aq.opponent;
+
+      els.awardTeam1Name.textContent = state.teams[0].name;
+      els.awardTeam2Name.textContent = state.teams[1].name;
+
+      // Team 0 delta preview
+      const getDeltaText = (winnerIdx) => {
+        if (winnerIdx === picker) {
+          if (aq.effects.hole) return `+${pts} لك / -${pts} من الخصم (الحفرة)`;
+          return `+${pts} نقطة`;
+        } else if (winnerIdx === opp) {
+          if (aq.effects.trap) return `+${pts} لك / -${pts} على الخصم (الفخ)`;
+          return `+${pts} نقطة`;
+        } else {
+          if (aq.effects.trap) return `-${pts} على ${state.teams[picker].name} (الفخ)`;
+          return '0 نقطة';
+        }
+      };
+
+      els.awardTeam1Delta.textContent = getDeltaText(0);
+      els.awardTeam2Delta.textContent = getDeltaText(1);
+      els.awardNoneDelta.textContent = getDeltaText(-1);
+
+      // If Rest was used by picker to block opponent steal, disable opponent award button
+      const oppBtn = opp === 0 ? els.awardTeam1Btn : els.awardTeam2Btn;
+      const pickBtn = picker === 0 ? els.awardTeam1Btn : els.awardTeam2Btn;
+      pickBtn.disabled = false;
+      pickBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+
+      if (aq.effects.restByPicker) {
+        oppBtn.disabled = true;
+        oppBtn.classList.add('opacity-40', 'cursor-not-allowed');
+        (opp === 0 ? els.awardTeam1Delta : els.awardTeam2Delta).textContent = 'ممنوع بمساعدة استريح';
+      } else {
+        oppBtn.disabled = false;
+        oppBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+      }
+    }
+
+    function resolveQuestion(winnerIdx) {
+      const aq = state.activeQuestion;
+      if (!aq) return;
+
+      const pts = aq.points;
+      const picker = aq.picker;
+      const opp = aq.opponent;
+
+      if (winnerIdx === picker) {
+        state.teams[picker].score += pts;
+        if (aq.effects.hole) {
+          state.teams[opp].score -= pts;
+        }
+        sfx.score();
+      } else if (winnerIdx === opp) {
+        state.teams[opp].score += pts;
+        if (aq.effects.trap) {
+          state.teams[picker].score -= pts;
+        }
+        sfx.score();
+      } else {
+        // Nobody answered
+        if (aq.effects.trap) {
+          state.teams[picker].score -= pts;
+        }
+        sfx.click();
+      }
+
+      // Mark question answered and save to non-repeating history
+      const q = state.boardCategories[aq.catIdx].questions[aq.qIdx];
+      q.answered = true;
+      q.winner = winnerIdx;
+      if (q.qKey) {
+        usedQuestionKeys.add(q.qKey);
+        saveUsedQuestions();
+      }
+
+      // Alternate turn to the other team
+      state.currentTurn = 1 - state.currentTurn;
+
+      // Close modal
+      clearActiveTimer();
+      state.activeQuestion = null;
+      els.qModal.classList.add('hidden');
+
+      renderBoard();
+    }
+
+    function closeQuestionWithoutAnswering() {
+      // Allow closing only if no lifeline was spent on this question and answer wasn't revealed
+      const aq = state.activeQuestion;
+      if (!aq) return;
+      const anyEffect = Object.values(aq.effects).some(Boolean);
+      if (aq.phase === 'revealed') {
+        showToast('تم إظهار الإجابة بالفعل، اختر من أجاب أو "لا أحد أجاب".', 'warning');
+        return;
+      }
+      if (anyEffect) {
+        showToast('تم تفعيل مساعدة في هذا السؤال، يرجى إكماله.', 'warning');
+        return;
+      }
+      clearActiveTimer();
+      state.activeQuestion = null;
+      els.qModal.classList.add('hidden');
+      sfx.click();
+    }
+
+    // ===================== WINNER SCREEN =====================
+    function showWinnerScreen() {
+      clearActiveTimer();
+      state.screen = 'winner';
+      els.qModal.classList.add('hidden');
+      els.confirmModal.classList.add('hidden');
+      els.gameScreen.classList.add('hidden');
+      els.winnerScreen.classList.remove('hidden');
+
+      const t1 = state.teams[0];
+      const t2 = state.teams[1];
+      els.finalT1Name.textContent = t1.name;
+      els.finalT2Name.textContent = t2.name;
+      els.finalT1Score.textContent = t1.score;
+      els.finalT2Score.textContent = t2.score;
+
+      if (t1.score > t2.score) {
+        els.winnerSubtitle.textContent = 'الفائز باللعبة 🏆';
+        els.winnerTitle.textContent = `مبروك لفريق ${t1.name}!`;
+        els.finalT1Box.className = 'rounded-2xl border-2 border-emerald-500 bg-emerald-50 p-4 shadow-md';
+        els.finalT2Box.className = 'rounded-2xl border-2 border-slate-200 bg-slate-50 p-4 opacity-80';
+      } else if (t2.score > t1.score) {
+        els.winnerSubtitle.textContent = 'الفائز باللعبة 🏆';
+        els.winnerTitle.textContent = `مبروك لفريق ${t2.name}!`;
+        els.finalT2Box.className = 'rounded-2xl border-2 border-indigo-500 bg-indigo-50 p-4 shadow-md';
+        els.finalT1Box.className = 'rounded-2xl border-2 border-slate-200 bg-slate-50 p-4 opacity-80';
+      } else {
+        els.winnerSubtitle.textContent = 'نتيجة متساوية!';
+        els.winnerTitle.textContent = 'تعادل بين الفريقين!';
+        els.finalT1Box.className = 'rounded-2xl border-2 border-emerald-300 bg-emerald-50/60 p-4';
+        els.finalT2Box.className = 'rounded-2xl border-2 border-indigo-300 bg-indigo-50/60 p-4';
+      }
+
+      sfx.win();
+      if (typeof window.confetti === 'function') {
+        window.confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+      }
+    }
+
+    function returnToSetup() {
+      clearActiveTimer();
+      state.activeQuestion = null;
+      state.screen = 'setup';
+      els.confirmModal.classList.add('hidden');
+      els.qModal.classList.add('hidden');
+      els.gameScreen.classList.add('hidden');
+      els.winnerScreen.classList.add('hidden');
+      els.setupScreen.classList.remove('hidden');
+      renderSetupLifelineBadges();
+      renderCategoriesGrid();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ===================== EVENT LISTENERS =====================
+    // Category selection delegation
+    els.categoriesGrid.addEventListener('click', e => {
+      const btn = e.target.closest('[data-cat-id]');
+      if (btn) toggleCategory(btn.getAttribute('data-cat-id'));
+    });
+
+    els.randomPickBtn.addEventListener('click', pickRandomSix);
+    els.clearPickBtn.addEventListener('click', () => {
+      state.selectedCategoryIds = [];
+      sfx.deselect();
+      renderCategoriesGrid();
+    });
+    els.resetHistoryBtn.addEventListener('click', () => {
+      usedQuestionKeys.clear();
+      saveUsedQuestions();
+      sfx.click();
+      showToast('تم تصفير سجل الأسئلة المُلعوبة بنجاح!', 'success');
+    });
+    els.startGameBtn.addEventListener('click', () => startGame(false));
+
+    // Setup lifeline selection toggle (3 out of 4 per team)
+    document.addEventListener('click', e => {
+      const llBtn = e.target.closest('[data-toggle-ll]');
+      if (llBtn) {
+        const [tIdxStr, key] = llBtn.getAttribute('data-toggle-ll').split(',');
+        toggleTeamLifeline(Number(tIdxStr), key);
+      }
+    });
+
+    // Sound toggle
+    ['setup-sound-btn', 'game-sound-btn'].forEach(id => {
+      document.getElementById(id).addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        updateSoundButtons();
+        if (soundEnabled) sfx.click();
+        showToast(soundEnabled ? 'تم تشغيل الصوت' : 'تم كتم الصوت', 'info');
+      });
+    });
+
+    // Rules modal
+    const openRules = () => { sfx.click(); els.rulesModal.classList.remove('hidden'); };
+    const closeRules = () => { sfx.click(); els.rulesModal.classList.add('hidden'); };
+    document.getElementById('setup-rules-btn').addEventListener('click', openRules);
+    document.getElementById('game-rules-btn').addEventListener('click', openRules);
+    document.getElementById('close-rules-btn').addEventListener('click', closeRules);
+    document.getElementById('close-rules-ok-btn').addEventListener('click', closeRules);
+    els.rulesModal.addEventListener('click', e => { if (e.target === els.rulesModal) closeRules(); });
+
+    // Board interactions
+    els.boardGrid.addEventListener('click', e => {
+      const tile = e.target.closest('[data-open-q]');
+      if (!tile || tile.disabled) return;
+      const [cIdx, qIdx] = tile.getAttribute('data-open-q').split(',').map(Number);
+      openQuestion(cIdx, qIdx);
+    });
+
+    // Manual turn switch
+    els.switchTurnBtn.addEventListener('click', () => {
+      state.currentTurn = 1 - state.currentTurn;
+      sfx.click();
+      renderBoard();
+      showToast(`تم تحويل دور الاختيار إلى ${state.teams[state.currentTurn].name}`, 'info');
+    });
+
+    // Manual score adjustments
+    document.addEventListener('click', e => {
+      const adjBtn = e.target.closest('[data-score-adj]');
+      if (!adjBtn) return;
+      const [tIdx, delta] = adjBtn.getAttribute('data-score-adj').split(',').map(Number);
+      state.teams[tIdx].score += delta;
+      sfx.click();
+      renderBoard();
+    });
+
+    // End game early confirmation modal
+    document.getElementById('end-game-early-btn').addEventListener('click', () => {
+      sfx.click();
+      els.confirmModal.classList.remove('hidden');
+    });
+    document.getElementById('confirm-finish-winner-btn').addEventListener('click', showWinnerScreen);
+    document.getElementById('confirm-back-setup-btn').addEventListener('click', returnToSetup);
+    document.getElementById('confirm-cancel-btn').addEventListener('click', () => {
+      sfx.click();
+      els.confirmModal.classList.add('hidden');
+    });
+    els.confirmModal.addEventListener('click', e => {
+      if (e.target === els.confirmModal) els.confirmModal.classList.add('hidden');
+    });
+
+    // Question modal actions
+    els.timerToggleBtn.addEventListener('click', toggleTimerPause);
+    els.passToStealBtn.addEventListener('click', switchToStealPhase);
+    els.revealAnswerBtn.addEventListener('click', revealAnswer);
+    els.awardTeam1Btn.addEventListener('click', () => resolveQuestion(0));
+    els.awardTeam2Btn.addEventListener('click', () => resolveQuestion(1));
+    els.awardNoneBtn.addEventListener('click', () => resolveQuestion(-1));
+    els.qCloseCancelBtn.addEventListener('click', closeQuestionWithoutAnswering);
+
+    // Lifelines inside question modal delegation
+    els.qLifelinesPanel.addEventListener('click', e => {
+      const btn = e.target.closest('[data-use-ll]');
+      if (!btn || btn.disabled) return;
+      const [tIdxStr, key] = btn.getAttribute('data-use-ll').split(',');
+      activateLifeline(Number(tIdxStr), key);
+    });
+
+    // Winner screen actions
+    els.playAgainSetupBtn.addEventListener('click', returnToSetup);
+    els.replaySameBtn.addEventListener('click', () => startGame(true));
+
+    // ===================== INIT =====================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadUsedQuestions();
+      loadWorldAtlas().catch(() => {});
+      renderSetupLifelineBadges();
+      renderCategoriesGrid();
+      updateSoundButtons();
+      refreshIcons();
+    });
+  </script>
+</body>
+</html>
